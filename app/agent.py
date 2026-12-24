@@ -6,9 +6,10 @@
 """
 import json
 import os
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from typing import Literal, TypedDict
 
+from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
@@ -43,13 +44,13 @@ class State(TypedDict, total=False):
 class OpenAIModel:
     """The only place that talks to the language model. Tests replace it with a fake."""
 
-    def __init__(self):
-        from langchain_openai import ChatOpenAI
-
+    @cached_property
+    def chat(self):
+        # Created on first use, so that refusing a write request works even without a key.
         if os.getenv("LANGSMITH_API_KEY"):
             os.environ.setdefault("LANGSMITH_TRACING", "true")
             os.environ.setdefault("LANGSMITH_PROJECT", "tomato-ads")
-        self.chat = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o"), timeout=40, max_retries=2)
+        return ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o"), timeout=40, max_retries=2)
 
     def plan(self, messages):
         return self.chat.with_structured_output(Plan).invoke(messages)

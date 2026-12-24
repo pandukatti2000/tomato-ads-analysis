@@ -60,6 +60,14 @@ def test_write_question_never_reaches_the_model(ask):
     assert result["value"] is None and result["sql"] == "" and model.messages == []
 
 
+def test_write_question_is_refused_without_a_key(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    agent.analyst.cache_clear()
+    response = TestClient(main.app).post("/api/ask", json={"question": "drop table orders"})
+    agent.analyst.cache_clear()
+    assert response.status_code == 200 and response.json()["answer"] == agent.READ_ONLY
+
+
 def test_blocked_sql_is_retried_with_the_error(ask):
     result, model = ask("How many?", query("delete from mart.dim_city"),
                         query("select count(*) as n from mart.dim_city"))
