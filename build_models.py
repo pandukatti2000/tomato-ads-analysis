@@ -1,13 +1,34 @@
-"""Create or update the clean views from the .sql files in models/.
+"""Build the clean view and the star schema from the .sql files in models/.
 
     python build_models.py
+
+Everything runs in one transaction: if a step fails, the old tables stay as they were.
 """
 from pathlib import Path
 
-from db import run
+from sqlalchemy import text
+
+from db import engine
+
+MODELS = Path(__file__).parent / "models"
+ORDER = ["clean_orders.sql", "mart_dimensions.sql", "mart_facts.sql"]
+
+
+def build():
+    with engine.begin() as conn:
+        conn.execute(text("create schema if not exists clean"))
+        conn.execute(text("drop schema if exists mart cascade"))
+        conn.execute(text("create schema mart"))
+        for name in ORDER:
+            conn.execute(text((MODELS / name).read_text(encoding="utf-8")))
+            print("built", name)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        for schema, table in conn.execute(text(
+            "select schemaname, tablename from pg_tables where schemaname = 'mart'"
+        )).all():
+            conn.execute(text(f"vacuum analyze {schema}.{table}"))
+
 
 if __name__ == "__main__":
-    run("create schema if not exists clean")
-    for path in sorted((Path(__file__).parent / "models").glob("*.sql")):
-        run(path.read_text(encoding="utf-8"))
-        print("built", path.name)
+    build()
+    print("done")

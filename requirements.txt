@@ -6,3 +6,11 @@ python-dotenv
 ipykernel
 matplotlib
 statsmodels
+fastapi
+uvicorn
+langgraph
+langchain-openai
+pyyaml
+sqlglot
+pytest
+httpx

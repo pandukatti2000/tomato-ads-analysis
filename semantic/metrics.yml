@@ -1,0 +1,111 @@
+# The semantic layer: the only definitions the AI analyst may use.
+# Reasons for each choice are in analysis.ipynb.
+
+context:
+  - Tomato sells Boost ads to restaurants, paid per click. All money is in INR.
+  - Data covers 6 April to 4 October 2026. There is no data outside these dates.
+  - Weeks are numbered 1 to 26 from Monday 6 April 2026. Week 21 is 24 to 30 August 2026.
+  - "Boost launched on 1 June 2026 in Bengaluru, Hyderabad, Pune and Chennai, and on 27 July 2026 in Mumbai, Delhi, Kolkata, Ahmedabad and Jaipur."
+
+metrics:
+  gmv:
+    synonyms: [sales, revenue, order value]
+    definition: Value of items in delivered orders. Delivery fees are excluded and discounts are not subtracted.
+    sql: sum(o.items_value_inr) filter (where o.is_delivered)
+    table: mart.fct_orders o
+  orders:
+    definition: Delivered orders, unless the question asks about another status or about order attempts.
+    sql: count(*) filter (where o.is_delivered)
+    table: mart.fct_orders o
+  aov:
+    synonyms: [average order value, basket size]
+    definition: Average items value of delivered orders.
+    sql: avg(o.items_value_inr) filter (where o.is_delivered)
+    table: mart.fct_orders o
+  cancelled_share:
+    definition: Cancelled orders divided by all order attempts, in percent.
+    sql: 100.0 * count(*) filter (where o.status = 'cancelled') / count(*)
+    table: mart.fct_orders o
+  payment_failed_share:
+    definition: Orders that failed at payment divided by all order attempts, in percent.
+    sql: 100.0 * count(*) filter (where o.status = 'payment_failed') / count(*)
+    table: mart.fct_orders o
+  sessions:
+    synonyms: [traffic, app visits]
+    definition: App sessions.
+    sql: sum(s.sessions)
+    table: mart.fct_sessions s
+  session_conversion:
+    definition: Delivered orders divided by app sessions, in percent. Used to explain changes in GMV.
+    sql: total delivered orders and total sessions, each calculated separately, then divided
+    table: mart.fct_orders and mart.fct_sessions
+  ad_spend:
+    synonyms: [Boost spend, ad cost]
+    definition: What restaurants paid for Boost clicks. Not the bid and not the budget.
+    sql: sum(k.cost_inr)
+    table: mart.fct_clicks k
+  clicks:
+    definition: Boost clicks. All clicks count, including night clicks.
+    sql: count(*)
+    table: mart.fct_clicks k
+  impressions:
+    definition: Impressions served. Use viewable_impressions only if the question says viewable.
+    sql: sum(i.impressions)
+    table: mart.fct_impressions i
+  ctr:
+    synonyms: [click-through rate]
+    definition: Total clicks divided by total impressions served, in percent.
+    sql: total clicks and total impressions, each calculated separately, then divided
+    table: mart.fct_clicks and mart.fct_impressions
+  conversion_rate:
+    synonyms: [click conversion, share of clicks that led to an order]
+    definition: Clicks followed by a delivered order from the same customer at the same restaurant within 24 hours, divided by all clicks, in percent.
+    sql: 100.0 * count(*) filter (where k.led_to_order) / count(*)
+    table: mart.fct_clicks k
+  roas:
+    synonyms: [naive ROAS, return on ad spend, ROAS the way sales measures it]
+    definition: Value of delivered orders placed within 24 hours after a Boost click, divided by ad spend. Each order counts once. It treats every order after a click as if the ad caused it, so it is not incremental.
+    sql: sum(o.items_value_inr) filter (where o.is_delivered and o.after_boost_click) from mart.fct_orders o, divided by sum(k.cost_inr) from mart.fct_clicks k, each calculated separately
+    table: mart.fct_orders and mart.fct_clicks
+  boost_restaurants:
+    synonyms: [advertisers, restaurants that ran Boost]
+    definition: Restaurants with at least one Boost click.
+    sql: count(*) filter (where r.ran_boost)
+    table: mart.dim_restaurant r
+  customers_clicked_then_ordered:
+    definition: Distinct customers who clicked an ad and at any later time had a delivered order from that restaurant.
+    sql: count(distinct k.customer_id) filter (where k.ordered_any_time_later)
+    table: mart.fct_clicks k
+
+not_available:
+  incremental ROAS and incremental orders: These need a causal estimate, not a query. The estimate is not finished yet.
+  profit, commission and margin: The data has no costs or commission.
+
+tables:
+  mart.fct_orders: One row per order attempt.
+  mart.fct_clicks: One row per Boost click. led_to_order uses the 24-hour rule. ordered_any_time_later has no time limit. is_night_click is midnight to 8 am.
+  mart.fct_impressions: One row per campaign and day.
+  mart.fct_sessions: One row per city, day, platform and app version.
+  mart.dim_restaurant: One row per restaurant, with city and cuisine.
+  mart.dim_campaign: One row per Boost campaign.
+  mart.dim_city: One row per city, with boost_launch_date and launch_group (early or late).
+  mart.dim_date: One row per day, with week_no, week_start and month_start.
+  mart.city_calendar: One row per city and day, with rain_mm and festivals.
+
+query_rules:
+  - Never join two fact tables row by row. Total each one first, then join the totals.
+  - For CTR, ROAS and other ratios of a group, add up first and divide once. Never average ratios.
+  - Clicks and impressions have no city or cuisine. Join mart.dim_restaurant on restaurant_id.
+  - '"After launch" means on or after the boost_launch_date of the city.'
+  - Top 10% of advertisers means the top 10% of restaurants with clicks, rounded down.
+  - When a question asks for the change between weeks, return both values, the change and the percentage change measured from the earlier week.
+  - Round percentages and ratios to 2 decimals.
+
+ambiguity:
+  answer_directly:
+    - The question names a metric above, or a synonym. Use the definition and state it in the answer.
+    - No dates are given. Use the full six months.
+  ask_back:
+    - Words such as best, top, worst or performing with no metric, for example "Which restaurant is best?"
+    - Relative dates such as last week, recently or this month, because the data ends on 4 October 2026.
+    - It is not clear which metric, restaurant or city is meant.
