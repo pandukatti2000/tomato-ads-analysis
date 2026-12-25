@@ -1,0 +1,15 @@
+# Questions added on 25 December, after the incrementality results and the root cause were added.
+- question: What is the incremental ROAS of Boost?
+  expected_sql: select value from mart.boost_incrementality where metric = 'incremental_roas'
+- question: How many extra orders did Boost really add?
+  expected_sql: select value from mart.boost_incrementality where metric = 'incremental_orders'
+- question: What caused the fall in Kolkata in week 21?
+  expected_sql: select 100.0 * count(*) filter (where status = 'payment_failed') / count(*) from clean.orders where city = 'Kolkata' and app_version = '7.4.0' and payment_method = 'UPI'
+- question: What is the incremental ROAS in Pune?
+  expected_action: refused
+- question: What is the ROAS in Chennai?
+  expected_sql: select (select sum(items_value_inr) from mart.fct_orders where city = 'Chennai' and is_delivered and after_boost_click) / (select sum(cost_inr) from mart.fct_clicks k join mart.dim_restaurant r using (restaurant_id) where r.city = 'Chennai')
+- question: What is the click-through rate for Biryani restaurants?
+  expected_sql: select 100.0 * (select count(*) from mart.fct_clicks k join mart.dim_restaurant r using (restaurant_id) where r.cuisine = 'Biryani') / (select sum(impressions) from mart.fct_impressions i join mart.dim_restaurant r using (restaurant_id) where r.cuisine = 'Biryani')
+- question: What was the ROAS in week 20?
+  expected_sql: select (select sum(items_value_inr) from mart.fct_orders where week_no = 20 and is_delivered and after_boost_click) / (select sum(cost_inr) from mart.fct_clicks where week_no = 20)

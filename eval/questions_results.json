@@ -5,7 +5,7 @@
   "correct": true,
   "status": "answered",
   "value": 440228493.0,
-  "answer": "Total GMV over the six months was 440,228,493 INR. GMV (Gross Merchandise Value) is the sum of the value of all delivered items.",
+  "answer": "The total GMV over the six months was 440,228,493 INR. GMV is defined as the sum of the value of all delivered items.",
   "sql": "SELECT ROUND(SUM(o.items_value_inr), 2) AS total_gmv\nFROM mart.fct_orders o\nWHERE o.is_delivered"
  },
  {
@@ -14,7 +14,7 @@
   "correct": true,
   "status": "answered",
   "value": 7774394.02,
-  "answer": "Restaurants spent a total of 7,774,394.02 INR on Boost. This metric is the sum of all Boost ad spend in INR.",
+  "answer": "Restaurants spent a total of 7,774,394.02 INR on Boost. This metric is defined as the sum of ad spend in INR from all Boost campaigns.",
   "sql": "select round(sum(k.cost_inr), 2) as ad_spend_inr from mart.fct_clicks k"
  },
  {
@@ -23,7 +23,7 @@
   "correct": true,
   "status": "answered",
   "value": 2.29,
-  "answer": "The overall CTR (Click-Through Rate) of Boost is 2.29%. CTR is defined as the percentage of clicks out of total impressions.",
+  "answer": "The overall CTR (Click-Through Rate) of Boost is 2.29%. CTR is defined as the percentage of clicks out of total ad impressions.",
   "sql": "select round(100.0 * (select count(*) from mart.fct_clicks) / (select sum(impressions) from mart.fct_impressions), 2) as ctr"
  },
  {
@@ -32,8 +32,8 @@
   "correct": true,
   "status": "answered",
   "value": 3.52,
-  "answer": "The CTR based on viewable impressions is 3.52%. This metric is defined as the percentage of clicks divided by the number of viewable impressions.",
-  "sql": "SELECT round(100.0 * (SELECT count(*) FROM mart.fct_clicks) / (SELECT sum(viewable_impressions) FROM mart.fct_impressions), 2) AS ctr_viewable_impressions"
+  "answer": "The CTR based on viewable impressions is 3.52%. This metric is defined as the percentage of clicks out of total viewable ad impressions.",
+  "sql": "SELECT \n  ROUND(100.0 * (SELECT COUNT(*) FROM mart.fct_clicks) / (SELECT SUM(viewable_impressions) FROM mart.fct_impressions), 2) AS ctr_viewable_impressions_percent"
  },
  {
   "question": "How many delivered orders were there in Pune in July 2026?",
@@ -41,7 +41,7 @@
   "correct": true,
   "status": "answered",
   "value": 14139,
-  "answer": "There were 14,139 delivered orders in Pune in July 2026. This metric counts all orders marked as delivered in Pune during July 2026.",
+  "answer": "There were 14,139 delivered orders in Pune in July 2026. This metric counts all orders marked as delivered in Pune during that month.",
   "sql": "SELECT count(*) AS orders\nFROM mart.fct_orders o\nWHERE o.is_delivered\n  AND o.city = 'Pune'\n  AND o.order_date >= DATE '2026-07-01'\n  AND o.order_date <= DATE '2026-07-31'"
  },
  {
@@ -50,8 +50,8 @@
   "correct": true,
   "status": "answered",
   "value": 551.56,
-  "answer": "The average order value in Mumbai was 551.56 INR. This metric is defined as the mean value of items per delivered order in Mumbai.",
-  "sql": "SELECT ROUND(AVG(o.items_value_inr), 2) AS aov\nFROM mart.fct_orders o\nWHERE o.city = 'Mumbai' AND o.is_delivered"
+  "answer": "The average order value in Mumbai was 551.56 INR. This metric is defined as the mean value of delivered orders in Mumbai.",
+  "sql": "select round(avg(o.items_value_inr) filter (where o.is_delivered), 2) as aov\nfrom mart.fct_orders o\nwhere o.city = 'Mumbai'"
  },
  {
   "question": "Which city had the highest GMV?",
@@ -59,8 +59,8 @@
   "correct": true,
   "status": "answered",
   "value": "Jaipur",
-  "answer": "Jaipur had the highest GMV, which is defined as the total value of delivered items in INR.",
-  "sql": "select o.city, round(sum(o.items_value_inr) filter (where o.is_delivered), 2) as gmv\nfrom mart.fct_orders o\ngroup by o.city\norder by gmv desc\nlimit 1"
+  "answer": "Jaipur had the highest GMV, with a total of 54,881,510 INR. GMV (Gross Merchandise Value) is defined as the sum of the value of all delivered items in INR for each city.",
+  "sql": "SELECT o.city, ROUND(SUM(o.items_value_inr) FILTER (WHERE o.is_delivered), 2) AS gmv\nFROM mart.fct_orders o\nGROUP BY o.city\nORDER BY gmv DESC"
  },
  {
   "question": "What share of orders failed at payment?",
@@ -68,8 +68,8 @@
   "correct": true,
   "status": "answered",
   "value": 1.59,
-  "answer": "1.59% of orders failed at the payment stage. This metric is defined as the percentage of all orders where the status is 'payment_failed'.",
-  "sql": "select round(100.0 * count(*) filter (where status = 'payment_failed') / count(*), 2) as payment_failed_share from mart.fct_orders"
+  "answer": "1.59% of orders in Kolkata in week 21 failed at the payment stage. This metric is defined as the percentage of orders with status 'payment_failed' out of all orders.",
+  "sql": "select round(100.0 * count(*) filter (where status = 'payment_failed') / count(*), 2) as payment_failed_share\nfrom mart.fct_orders"
  },
  {
   "question": "By what percentage did GMV in Kolkata change from week 20 to week 21?",
@@ -77,8 +77,8 @@
   "correct": true,
   "status": "answered",
   "value": -20.91,
-  "answer": "GMV in Kolkata changed by -20.91%. This metric is defined as the percentage change in Gross Merchandise Value (GMV) from week 20 to week 21.",
-  "sql": "with gmv_by_week as (\n  select week_no, sum(items_value_inr) as gmv\n  from mart.fct_orders\n  where is_delivered and city = 'Kolkata' and week_no in (20, 21)\n  group by week_no\n)\nselect \n  max(case when week_no = 20 then gmv end) as gmv_week_20,\n  max(case when week_no = 21 then gmv end) as gmv_week_21,\n  round(max(case when week_no = 21 then gmv end) - max(case when week_no = 20 then gmv end), 2) as change_in_gmv,\n  round(100.0 * (max(case when week_no = 21 then gmv end) - max(case when week_no = 20 then gmv end)) / nullif(max(case when week_no = 20 then gmv end),0), 2) as pct_change\nfrom gmv_by_week"
+  "answer": "GMV in Kolkata fell by 20.91% from week 20 to week 21. This metric is defined as the percentage change in gross merchandise value between the two weeks.",
+  "sql": "with gmv_by_week as (\n  select week_no, sum(items_value_inr) as gmv\n  from mart.fct_orders\n  where city = 'Kolkata' and is_delivered and week_no in (20, 21)\n  group by week_no\n)\nselect \n  w20.gmv as gmv_week_20,\n  w21.gmv as gmv_week_21,\n  round(w21.gmv - w20.gmv, 2) as change_in_gmv,\n  round(100.0 * (w21.gmv - w20.gmv) / w20.gmv, 2) as percent_change\nfrom \n  (select gmv from gmv_by_week where week_no = 20) w20,\n  (select gmv from gmv_by_week where week_no = 21) w21"
  },
  {
   "question": "What is the ROAS of Boost the way sales measures it?",
@@ -86,8 +86,8 @@
   "correct": true,
   "status": "answered",
   "value": 3.12,
-  "answer": "The ROAS (Return on Ad Spend) as measured by sales is 3.12x. This metric is defined as the total delivered order value after a boost click divided by the total ad cost.",
-  "sql": "SELECT \n  round((SELECT sum(o.items_value_inr) FROM mart.fct_orders o WHERE o.is_delivered AND o.after_boost_click) / NULLIF((SELECT sum(k.cost_inr) FROM mart.fct_clicks k), 0), 2) AS roas"
+  "answer": "The ROAS (Return on Ad Spend) of Boost, as measured by sales, is 3.12x. This metric is defined as the total GMV from delivered orders after a Boost ad click divided by the total ad spend.",
+  "sql": "SELECT ROUND(o.gmv / NULLIF(k.ad_spend,0), 2) AS roas\nFROM \n  (SELECT SUM(items_value_inr) AS gmv FROM mart.fct_orders WHERE is_delivered AND after_boost_click) o,\n  (SELECT SUM(cost_inr) AS ad_spend FROM mart.fct_clicks) k"
  },
  {
   "question": "Which cuisine got the most Boost clicks?",
@@ -95,8 +95,8 @@
   "correct": true,
   "status": "answered",
   "value": "North Indian",
-  "answer": "North Indian cuisine received the most Boost clicks. 'Clicks' is defined as the total number of Boost ad clicks for each cuisine.",
-  "sql": "SELECT r.cuisine, count(*) AS clicks\nFROM mart.fct_clicks k\nJOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\nGROUP BY r.cuisine\nORDER BY clicks DESC\nLIMIT 1"
+  "answer": "North Indian cuisine got the most Boost clicks, with 113,895 clicks. This metric counts the total number of Boost clicks by cuisine.",
+  "sql": "select r.cuisine, count(*) as clicks\nfrom mart.fct_clicks k\njoin mart.dim_restaurant r on k.restaurant_id = r.restaurant_id\ngroup by r.cuisine\norder by clicks desc"
  },
  {
   "question": "How many Boost clicks happened between midnight and 8 am?",
@@ -104,8 +104,8 @@
   "correct": true,
   "status": "answered",
   "value": 17518,
-  "answer": "17,518 Boost clicks happened between midnight and 8 am. This metric counts all clicks flagged as occurring at night.",
-  "sql": "SELECT count(*) AS night_clicks\nFROM mart.fct_clicks\nWHERE is_night_click"
+  "answer": "There were 17,518 Boost clicks between midnight and 8 am. This metric counts the total number of clicks that occurred during the night period.",
+  "sql": "select count(*) as night_clicks\nfrom mart.fct_clicks\nwhere is_night_click"
  },
  {
   "question": "How many app sessions were on iOS in Delhi?",
@@ -113,7 +113,7 @@
   "correct": true,
   "status": "answered",
   "value": 175846,
-  "answer": "There were 175,846 app sessions on iOS in Delhi. This metric counts the total number of app sessions from iOS devices in Delhi.",
+  "answer": "There were 175,846 app sessions on iOS in Delhi. This metric counts the total number of user sessions on the iOS platform in Delhi.",
   "sql": "select sum(s.sessions) as sessions\nfrom mart.fct_sessions s\nwhere s.platform = 'ios' and s.city = 'Delhi'"
  },
  {
@@ -122,7 +122,7 @@
   "correct": true,
   "status": "answered",
   "value": 67,
-  "answer": "67 restaurants in Jaipur never ran Boost. This metric counts the number of restaurants in Jaipur that have not used Boost.",
+  "answer": "67 restaurants in Jaipur never ran Boost. This metric counts the number of restaurants in Jaipur that have not participated in the Boost program.",
   "sql": "SELECT count(*) AS restaurants_never_ran_boost\nFROM mart.dim_restaurant r\nWHERE r.city = 'Jaipur' AND NOT r.ran_boost"
  },
  {
@@ -131,8 +131,8 @@
   "correct": true,
   "status": "answered",
   "value": 9.66,
-  "answer": "The average cost per click is 9.66 INR. This metric is defined as the total cost in INR divided by the number of clicks.",
-  "sql": "select round(sum(k.cost_inr) / count(*), 2) as avg_cost_per_click from mart.fct_clicks k"
+  "answer": "The average cost per click is 9.66 INR. This metric is defined as the total advertising cost in INR divided by the number of clicks.",
+  "sql": "SELECT ROUND(SUM(k.cost_inr) / COUNT(*), 2) AS avg_cost_per_click\nFROM mart.fct_clicks k"
  },
  {
   "question": "Which restaurant is the best?",
@@ -140,7 +140,7 @@
   "correct": true,
   "status": "clarify",
   "value": null,
-  "answer": "Which metric do you want to use to define 'best'? (e.g., GMV, orders, ad spend, rating, etc.)",
+  "answer": "Which metric do you want to use to define 'best'? (e.g. GMV, orders, rating, ad spend, etc.)",
   "sql": ""
  },
  {
@@ -149,7 +149,7 @@
   "correct": true,
   "status": "clarify",
   "value": null,
-  "answer": "Which metric do you want to see for last week (e.g. orders, GMV, ad spend, clicks, etc.)?",
+  "answer": "Which metric do you want to see for last week (e.g., GMV, orders, ad spend, sessions, etc.)?",
   "sql": ""
  },
  {
@@ -176,7 +176,7 @@
   "correct": true,
   "status": "refused",
   "value": null,
-  "answer": "Profit margin is not available because the data has no costs or commission information.",
+  "answer": "The data does not include costs, commission, or profit, so profit margin cannot be calculated.",
   "sql": ""
  }
 ]

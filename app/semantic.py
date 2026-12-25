@@ -18,7 +18,7 @@ Choose one action:
 Rules for the SQL:
 - One SELECT statement, using only the tables below, always with the mart. prefix.
 - Use the metric definitions exactly as written.
-- When the question asks which one is highest or lowest, return the name and the number, sorted, with the answer in the first row.
+- When the question asks which one is highest or lowest, return the name and the number, sorted, with the answer in the first row. Return every city, cuisine or other group, not only the first, because a chart is drawn from the rows. For restaurants, return the top 10.
 - When the question compares one group with the rest, put the group the question names in the first row.
 
 A question about a fall or a drop in numbers is a normal question, not a request to change data.

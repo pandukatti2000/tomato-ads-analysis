@@ -77,11 +77,21 @@ metrics:
     sql: count(distinct k.customer_id) filter (where k.ordered_any_time_later)
     table: mart.fct_clicks k
 
+  incremental_roas:
+    synonyms: [iROAS, true ROAS, incremental orders, orders Boost really added]
+    definition: An estimate from comparing cities that got Boost early with cities that got it later (difference-in-differences). It covers the early cities in weeks 9 to 16 and cannot be split by city, cuisine, restaurant or date. Always give the range as well.
+    sql: select value, ci_low, ci_high, unit, note from mart.boost_incrementality where metric = 'incremental_roas'
+    table: mart.boost_incrementality
+    other values of metric: [naive_roas_same_period, incremental_orders, incremental_share_of_credited_orders, extra_orders_per_restaurant_week, ad_cost_per_extra_order]
+
+known_findings:
+  why GMV fell in Kolkata in week 21: UPI payments failed on Android app version 7.4.0, which was used only in Kolkata from 24 to 29 August 2026. Answer with a query of attempts, failed payments and failed percentage by app_version and payment_method for Kolkata in week 21, highest failures first. Rain in the same week was not the cause.
+
 not_available:
-  incremental ROAS and incremental orders: These need a causal estimate, not a query. The estimate is not finished yet.
   profit, commission and margin: The data has no costs or commission.
 
 tables:
+  mart.boost_incrementality: One row per incrementality result, with its 95% range (ci_low, ci_high).
   mart.fct_orders: One row per order attempt.
   mart.fct_clicks: One row per Boost click. led_to_order uses the 24-hour rule. ordered_any_time_later has no time limit. is_night_click is midnight to 8 am.
   mart.fct_impressions: One row per campaign and day.
@@ -95,6 +105,7 @@ tables:
 query_rules:
   - "Never join two fact tables row by row, even on restaurant_id or date. Total each one first, then join the totals. For one overall ratio, divide two subqueries: select round(100.0 * (select count(*) from mart.fct_clicks) / (select sum(impressions) from mart.fct_impressions), 2) as ctr"
   - For CTR, ROAS and other ratios of a group, add up first and divide once. Never average ratios.
+  - When a ratio is for one city, cuisine, restaurant or period, both the top and the bottom need that same filter. For Pizza ROAS, the ad spend must also be for Pizza restaurants only.
   - Clicks and impressions have no city or cuisine. Join mart.dim_restaurant on restaurant_id.
   - '"After launch" means on or after the boost_launch_date of the city.'
   - Top advertisers are ranked by ad spend, never by clicks. The top 10% of advertisers is the top 10% of restaurants with clicks, rounded down to a whole number.

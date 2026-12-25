@@ -15,16 +15,19 @@ from pydantic import BaseModel, Field
 
 from app import guard
 from app.database import run_query, table_columns
-from app.semantic import system_prompt
+from app.semantic import load, system_prompt
 
 MAX_ATTEMPTS = 3
 READ_ONLY = "I can only read data, so I can't add, change or delete anything. I can answer questions about it."
 
 WRITE_INSTRUCTIONS = """Answer the question using only the query result.
-Give the number with its unit (INR, % or x) and say briefly how the metric is defined. Do not say that ads caused orders.
+Give the number with its unit (INR, % or x) and say briefly how the metric is defined. Do not say that ads caused orders, unless the result comes from mart.boost_incrementality.
+If the result is a list of weeks, months or days and the question does not name one, describe the overall pattern with the highest and lowest points.
+If the result has ci_low and ci_high, give that 95% range too.
 
-Then point to the one cell that is the headline answer:
-- The question says Which or Who: the cell that identifies it (Pizza, Pune, week 21), never its metric, even if the question also asks how much.
+Then point to the one cell that is the headline answer. Use the first rule that fits:
+- The question says Which or Who: the cell that identifies it (Pizza, Pune, week 21), never its metric or its change, even if the question also asks how much.
+- The question asks why or what caused something: the number that shows the cause. The answer must name the cause.
 - A change between two periods: the percentage change.
 - One group compared with the rest: the number for the group named in the question.
 - Two numbers asked for: the first one asked for.
@@ -53,6 +56,7 @@ class State(TypedDict, total=False):
     rows: list
     answer: str
     value: float | int | str | bool | None
+    headline: str
 
 
 class OpenAIModel:
@@ -112,13 +116,14 @@ def build(model):
         shown = dict(enumerate(rows[:30]))
         reply = model.write([
             ("system", WRITE_INSTRUCTIONS),
-            ("user", f"Question: {state['question']}\nSQL: {state['sql']}\n"
+            ("user", f"Known findings: {json.dumps(load()['known_findings'])}\n"
+                     f"Question: {state['question']}\nSQL: {state['sql']}\n"
                      f"Result ({len(rows)} rows, by row number): {json.dumps(shown, default=str)}"),
         ])
         # The model only points to a cell. The value itself always comes from the database.
         row = reply.row if reply.row in shown else 0
         column = reply.column if reply.column in columns else columns[0]
-        return {"status": "answered", "value": rows[row][column], "answer": reply.answer}
+        return {"status": "answered", "value": rows[row][column], "answer": reply.answer, "headline": column}
 
     def give_up(state):
         return {"status": "failed", "sql": "", "value": None,
@@ -158,12 +163,14 @@ def ask(question):
         "value": result.get("value"),
         "sql": result.get("sql", ""),
         "rows": result.get("rows", []),
-        "chart": chart(result.get("columns", []), result.get("rows", [])),
+        "chart": chart(result.get("columns", []), result.get("rows", []), result.get("headline")),
     }
 
 
-def chart(columns, rows):
-    """Picks a line chart for time and a bar chart for categories, or None for a single number."""
+def chart(columns, rows, headline=None):
+    """Picks a line chart for time and a bar chart for categories, or None for a single number.
+
+    It shows the headline column when that is a number, otherwise the first number."""
     if len(rows) < 2:
         return None
     numbers = [c for c in columns if isinstance(rows[0][c], (int, float)) and not isinstance(rows[0][c], bool)]
@@ -172,4 +179,4 @@ def chart(columns, rows):
     values = [c for c in numbers if c not in time]
     if not labels or not values:
         return None
-    return {"type": "line" if time else "bar", "x": labels[0], "y": values[0]}
+    return {"type": "line" if time else "bar", "x": labels[0], "y": headline if headline in values else values[0]}

@@ -122,6 +122,9 @@ def test_percent_and_colon_in_sql():
 
 
 def test_chart():
+    rows = [{"city": "Pune", "tries": 9, "failed_pct": 1.0}, {"city": "Delhi", "tries": 8, "failed_pct": 2.0}]
+    assert agent.chart(["city", "tries", "failed_pct"], rows, "failed_pct")["y"] == "failed_pct"
+    assert agent.chart(["city", "tries", "failed_pct"], rows, "city")["y"] == "tries"
     assert agent.chart(["week_no", "gmv"], [{"week_no": 1, "gmv": 5.0}, {"week_no": 2, "gmv": 6.0}]) == {
         "type": "line", "x": "week_no", "y": "gmv"}
     assert agent.chart(["city", "n"], [{"city": "Pune", "n": 1}, {"city": "Delhi", "n": 2}])["type"] == "bar"

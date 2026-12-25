@@ -3,6 +3,7 @@
     python eval/run_eval.py             ask all 20 questions (uses the OpenAI key)
     python eval/run_eval.py business    ask the 15 business questions instead
     python eval/run_eval.py unseen      ask 12 more questions, written after the first fixes
+    python eval/run_eval.py added       ask 7 questions about the incrementality results and the root cause
     python eval/run_eval.py --expected  only show the expected answers
 """
 import json
@@ -51,7 +52,7 @@ def run(item, want):
 
 
 def main():
-    name = next((n for n in ("business", "unseen") if n in sys.argv), "questions")
+    name = next((n for n in ("business", "unseen", "added") if n in sys.argv), "questions")
     items = yaml.safe_load((HERE / f"{name}.yml").read_text(encoding="utf-8"))
     with ThreadPoolExecutor(4) as pool:
         wants = list(pool.map(expected, items))

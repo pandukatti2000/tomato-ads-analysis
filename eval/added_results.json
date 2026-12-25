@@ -1,0 +1,65 @@
+[
+ {
+  "question": "What is the incremental ROAS of Boost?",
+  "expected": 0.5337530110145863,
+  "correct": true,
+  "status": "answered",
+  "value": 0.5337530110145863,
+  "answer": "The incremental ROAS of Boost is 0.53x, meaning each rupee spent on Boost ads generated an estimated 0.53 rupees in incremental GMV. The 95% confidence interval is 0.27x to 0.79x. This metric is defined as extra orders times average order value, divided by ad spend.",
+  "sql": "SELECT value, ci_low, ci_high, unit, note\nFROM mart.boost_incrementality\nWHERE metric = 'incremental_roas'"
+ },
+ {
+  "question": "How many extra orders did Boost really add?",
+  "expected": 1813.3361344537818,
+  "correct": true,
+  "status": "answered",
+  "value": 1813.3361344537818,
+  "answer": "Boost really added 1813 extra orders, with a 95% confidence interval from 913 to 2684 orders. This metric is defined as the total number of extra orders attributed to Boost in early cities during weeks 9 to 16.",
+  "sql": "SELECT value, ci_low, ci_high, unit, note\nFROM mart.boost_incrementality\nWHERE metric = 'incremental_orders'"
+ },
+ {
+  "question": "What caused the fall in Kolkata in week 21?",
+  "expected": 64.46808510638297,
+  "correct": true,
+  "status": "answered",
+  "value": 64.47,
+  "answer": "The fall in Kolkata in week 21 was caused by a very high payment failure rate of 64.47% for UPI payments on app version 7.4.0. This was much higher than any other app version or payment method combination.",
+  "sql": "select o.app_version, o.payment_method, count(*) as order_attempts, \n       count(*) filter (where o.status = 'payment_failed') as payment_failed, \n       round(100.0 * count(*) filter (where o.status = 'payment_failed') / count(*), 2) as payment_failed_share\nfrom mart.fct_orders o\nwhere o.city = 'Kolkata' and o.week_no = 21\ngroup by o.app_version, o.payment_method\norder by payment_failed_share desc"
+ },
+ {
+  "question": "What is the incremental ROAS in Pune?",
+  "expected": "refused",
+  "correct": true,
+  "status": "refused",
+  "value": null,
+  "answer": "Incremental ROAS cannot be split by city. It is only available as an overall estimate for early-launch cities in weeks 9 to 16.",
+  "sql": ""
+ },
+ {
+  "question": "What is the ROAS in Chennai?",
+  "expected": 2.9598409668379504,
+  "correct": true,
+  "status": "answered",
+  "value": 2.96,
+  "answer": "The ROAS (Return on Ad Spend) in Chennai is 2.96. This metric is defined as the total GMV from delivered orders after a boost click divided by the total ad spend in Chennai.",
+  "sql": "SELECT \n  'Chennai' AS city,\n  ROUND(\n    COALESCE(o.gmv,0) / NULLIF(COALESCE(k.ad_spend,0),0), 2\n  ) AS roas\nFROM \n  (SELECT SUM(items_value_inr) AS gmv FROM mart.fct_orders o \n   JOIN mart.dim_restaurant r ON o.restaurant_id = r.restaurant_id\n   WHERE o.is_delivered AND o.after_boost_click AND r.city = 'Chennai') o,\n  (SELECT SUM(cost_inr) AS ad_spend FROM mart.fct_clicks k \n   JOIN mart.dim_restaurant r2 ON k.restaurant_id = r2.restaurant_id\n   WHERE r2.city = 'Chennai') k"
+ },
+ {
+  "question": "What is the click-through rate for Biryani restaurants?",
+  "expected": 2.3004147169834437,
+  "correct": true,
+  "status": "answered",
+  "value": 2.3,
+  "answer": "The click-through rate (CTR) for Biryani restaurants is 2.3%. CTR is defined as the percentage of clicks out of total impressions for Biryani restaurants.",
+  "sql": "SELECT round(100.0 * c.clicks / NULLIF(i.impressions,0), 2) AS ctr\nFROM (\n  SELECT count(*) AS clicks\n  FROM mart.fct_clicks k\n  JOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\n  WHERE r.cuisine = 'Biryani'\n) c,\n(\n  SELECT sum(i.impressions) AS impressions\n  FROM mart.fct_impressions i\n  JOIN mart.dim_restaurant r ON i.restaurant_id = r.restaurant_id\n  WHERE r.cuisine = 'Biryani'\n) i"
+ },
+ {
+  "question": "What was the ROAS in week 20?",
+  "expected": 3.186538705463003,
+  "correct": true,
+  "status": "answered",
+  "value": 3.19,
+  "answer": "The ROAS (Return on Ad Spend) in week 20 was 3.19x. This metric is defined as the ratio of gross merchandise value (GMV) from delivered orders after a boost click to the total ad spend in that week.",
+  "sql": "SELECT \n  round(o.gmv / NULLIF(k.ad_spend,0), 2) as roas\nFROM \n  (SELECT sum(items_value_inr) as gmv FROM mart.fct_orders WHERE week_no = 20 AND is_delivered AND after_boost_click) o,\n  (SELECT sum(cost_inr) as ad_spend FROM mart.fct_clicks WHERE week_no = 20) k"
+ }
+]
