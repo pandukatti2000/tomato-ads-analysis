@@ -13,6 +13,8 @@ KEYS = {
     "fct_clicks": ["click_id"],
     "fct_impressions": ["campaign_id", "date"],
     "fct_sessions": ["city", "date", "platform", "app_version"],
+    "restaurant_week": ["restaurant_id", "week_no"],
+    "boost_incrementality": ["metric"],
 }
 
 NOT_NULL = {
@@ -81,6 +83,10 @@ def test_allowed_values():
     ("Q5 spend", "select sum(cost_inr) from mart.fct_clicks", 7774394.02),
     ("Q6 orders after a click",
      "select count(*) from mart.fct_orders where is_delivered and after_boost_click", 42176),
+    ("summary GMV", "select sum(gmv) from mart.restaurant_week", 440228493),
+    ("summary spend", "select sum(spend) from mart.restaurant_week", 7774394.02),
+    ("summary impressions", "select sum(impressions) from mart.restaurant_week", 35090638),
+    ("summary orders after a click", "select sum(credited_orders) from mart.restaurant_week", 42176),
     ("Q15 customers", "select count(distinct customer_id) from mart.fct_clicks where ordered_any_time_later", 43177),
 ])
 def test_matches_notebook(name, query, expected):

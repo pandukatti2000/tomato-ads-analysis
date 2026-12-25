@@ -1,4 +1,4 @@
-"""Build the clean view and the star schema from the .sql files in models/.
+"""Build the clean view, the star schema (from the .sql files in models/) and the incrementality results.
 
     python build_models.py
 
@@ -8,10 +8,11 @@ from pathlib import Path
 
 from sqlalchemy import text
 
+import incrementality
 from db import engine
 
 MODELS = Path(__file__).parent / "models"
-ORDER = ["clean_orders.sql", "mart_dimensions.sql", "mart_facts.sql"]
+ORDER = ["clean_orders.sql", "mart_dimensions.sql", "mart_facts.sql", "mart_summary.sql"]
 
 
 def build():
@@ -31,4 +32,6 @@ def build():
 
 if __name__ == "__main__":
     build()
+    incrementality.save()
+    print("built the incrementality results")
     print("done")
