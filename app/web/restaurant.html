@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Boost results | Tomato Ads</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><strong>Tomato Ads</strong><nav><a href="/">Ads team</a><a href="/restaurant" aria-current=page>Restaurants</a><a href="/ask">Ask a question</a></nav></header>
+<main>
+<h1>Your Boost results</h1>
+<p class="sub">This demo lets you pick any advertiser. In the real product, each restaurant would see only its own page.</p>
+<div class="filters"><label>Restaurant <select id="pick"></select></label></div>
+<div id="page">
+  <p class="sub" id="about"></p>
+  <div class="tiles" id="totals"></div>
+  <section class="card">
+    <h2>Your delivered orders per week</h2>
+    <div id="orders"></div>
+  </section>
+  <section class="card">
+    <h2>What these numbers mean</h2>
+    <p id="meaning"></p>
+  </section>
+</div>
+</main>
+<script src="/static/charts.js"></script>
+<script>
+const put = (id, nodes) => document.getElementById(id).replaceChildren(...nodes);
+const pick = document.getElementById('pick');
+
+async function load() {
+  const id = pick.value, area = document.getElementById('page');
+  area.classList.add('loading');
+  try {
+    const d = await get('/api/dashboard/restaurants/' + encodeURIComponent(id));
+    if (id !== pick.value) return;
+    const t = d.total, avg = d.city_average, i = d.info, s = d.extra_share;
+    document.getElementById('about').textContent =
+      `${i.cuisine} in ${i.city}. Rating ${i.rating}. You pay up to ${fmt.inr2(i.cpc_bid_inr)} per click, with a daily budget of ${fmt.inr(i.daily_budget_inr)}. ` +
+      `Campaign: ${dayLabel(i.start_date)} to ${dayLabel(i.end_date)}.`;
+    put('totals', [
+      tile('You spent', fmt.inr(t.spend)),
+      tile('Clicks', fmt.int(t.clicks)),
+      tile('Times your ad was shown and got a click', fmt.pct(t.ctr), `${i.city} average: ${fmt.pct(avg.ctr)}`),
+      tile('Clicks that led to an order', fmt.pct(t.conversion), `${i.city} average: ${fmt.pct(avg.conversion)}`),
+      tile('Orders after a click', fmt.int(t.credited_orders)),
+      tile('Sales after a click, per \u20B91 spent', t.roas == null ? 'No data' : fmt.inr2(t.roas), `${i.city} average: ${fmt.inr2(avg.roas)}`),
+    ]);
+    columns('orders', d.weekly.map(w => ({x: weekLabel(w.week_no), short: w.week_no, values: [w.after_click, w.other]})),
+      {names: ['Within 24 hours after an ad click', 'Other orders'], format: fmt.int, xTitle: 'Week'});
+    document.getElementById('meaning').textContent =
+      `Some customers who click your ad would have ordered from you anyway. Across restaurants on Boost, we estimate that about ${fmt.pct0(s.value)} ` +
+      `of the orders after a click were really extra (likely between ${fmt.pct0(s.ci_low)} and ${fmt.pct0(s.ci_high)}). ` +
+      'This is an average for restaurants in the first four Boost cities. We cannot measure it for one restaurant, so your own share may be higher or lower.';
+  } catch (e) { fail('totals')(e); }
+  area.classList.remove('loading');
+}
+
+get('/api/dashboard/restaurants').then(list => {
+  const groups = {};
+  for (const r of list) {
+    if (!groups[r.city]) { groups[r.city] = el('optgroup'); groups[r.city].label = r.city; pick.append(groups[r.city]); }
+    groups[r.city].append(new Option(r.restaurant_name, r.restaurant_id));
+  }
+  pick.addEventListener('change', load);
+  load();
+}).catch(fail('totals'));
+</script>
+</body>
+</html>

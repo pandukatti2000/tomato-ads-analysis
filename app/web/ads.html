@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boost performance | Tomato Ads</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><strong>Tomato Ads</strong><nav><a href="/" aria-current=page>Ads team</a><a href="/restaurant">Restaurants</a><a href="/ask">Ask a question</a></nav></header>
+<main>
+<h1>Boost performance</h1>
+<p class="sub">6 April to 4 October 2026. All money is in rupees.</p>
+
+<section class="card">
+  <h2>Boost adds orders, but far fewer than it is credited for</h2>
+  <p class="sub">Early cities (Bengaluru, Hyderabad, Pune, Chennai), weeks 9 to 16, compared with advertisers in cities where Boost had not launched yet.</p>
+  <div class="tiles" id="truth"></div>
+  <h3>Extra orders per restaurant per week</h3>
+  <p class="sub">Early advertisers minus late advertisers. The shaded area is the 95% range.</p>
+  <div id="effect"></div>
+</section>
+
+<div class="filters"><label>City <select id="city"><option value="">All cities</option></select></label></div>
+<div id="filtered">
+  <div class="tiles" id="totals"></div>
+  <div class="grid">
+    <section class="card"><h2>Ad spend per week</h2><div id="spend"></div></section>
+    <section class="card"><h2>Credited ROAS per week</h2><p class="sub">Counts every order within 24 hours after a click.</p><div id="roas"></div></section>
+    <section class="card"><h2>Click-through rate by city</h2><p class="sub">Clicks divided by impressions.</p><div id="ctr"></div></section>
+    <section class="card"><h2>Click conversion by cuisine</h2><p class="sub">Clicks followed by a delivered order within 24 hours.</p><div id="cuisine"></div></section>
+  </div>
+</div>
+
+<section class="card">
+  <h2>Payment alerts</h2>
+  <p class="sub">A day is flagged when at least 20 payments fail and the failure rate is more than 3 times the usual rate of the 14 days before. All cities are checked.</p>
+  <p class="alert" id="alert"></p>
+  <h3>Failed payments per day in Kolkata</h3>
+  <div id="failed"></div>
+</section>
+</main>
+<script src="/static/charts.js"></script>
+<script>
+const put = (id, node) => document.getElementById(id).replaceChildren(...[node].flat());
+
+get('/api/dashboard/effect').then(({metrics: m, by_week}) => {
+  const range = (x, f) => `95% range: ${f(x.ci_low)} to ${f(x.ci_high)}`;
+  put('truth', [
+    tile('Credited ROAS', fmt.times(m.naive_roas_same_period.value), 'How sales measures it'),
+    tile('Incremental ROAS', fmt.times(m.incremental_roas.value), range(m.incremental_roas, fmt.times)),
+    tile('Credited orders that were really extra', fmt.pct0(m.incremental_share_of_credited_orders.value), range(m.incremental_share_of_credited_orders, fmt.pct0)),
+    tile('Ad cost per extra order', fmt.inr(m.ad_cost_per_extra_order.value), range(m.ad_cost_per_extra_order, fmt.inr)),
+  ]);
+  lineChart('effect', by_week.map(r => ({x: weekLabel(r.week_no), short: r.week_no, y: r.effect, low: r.ci_low, high: r.ci_high})),
+    {name: 'Extra orders', format: fmt.dec, xTitle: 'Week', marker: {index: 8, text: 'Boost launches'}});
+}).catch(fail('effect'));
+
+async function load() {
+  const city = document.getElementById('city').value, area = document.getElementById('filtered');
+  area.classList.add('loading');
+  try {
+    const d = await get('/api/dashboard/ads' + (city ? '?city=' + encodeURIComponent(city) : ''));
+    if (city !== document.getElementById('city').value) return;
+    const select = document.getElementById('city');
+    if (select.options.length === 1) d.cities.forEach(c => select.add(new Option(c.name, c.name)));
+    const t = d.total;
+    put('totals', [
+      tile('Ad spend', fmt.inr(t.spend)), tile('Advertisers', fmt.int(t.advertisers)), tile('Clicks', fmt.int(t.clicks)),
+      tile('Click-through rate', fmt.pct(t.ctr)), tile('Click conversion', fmt.pct(t.conversion)), tile('Credited ROAS', fmt.times(t.roas)),
+    ]);
+    // Boost launched in week 9. Week 8 has only 6 clicks, so the charts leave it out.
+    const weeks = d.weekly.filter(w => w.name >= 9);
+    const series = key => weeks.map(w => ({x: weekLabel(w.name), short: w.name, y: w[key]}));
+    columns('spend', weeks.map(w => ({x: weekLabel(w.name), short: w.name, values: [w.spend]})), {names: ['Ad spend'], format: fmt.inr, xTitle: 'Week'});
+    lineChart('roas', series('roas'), {name: 'Credited ROAS', format: fmt.times, xTitle: 'Week', zero: true});
+    bars('ctr', d.cities.map(c => ({label: c.name, value: c.ctr})), {name: 'Click-through rate', format: fmt.pct, highlight: city});
+    bars('cuisine', d.cuisines.map(c => ({label: c.name, value: c.conversion})), {name: 'Conversion', format: fmt.pct});
+  } catch (e) { fail('totals')(e); }
+  area.classList.remove('loading');
+}
+document.getElementById('city').addEventListener('change', load);
+load();
+
+get('/api/dashboard/alerts').then(({alerts: a, daily}) => {
+  const first = a[0], last = a[a.length - 1], places = [...new Set(a.map(x => x.city))];
+  document.getElementById('alert').textContent = a.length
+    ? `\u26A0 ${a.length} days flagged in ${places.join(', ')}, ${dayLabel(first.order_date)} to ${dayLabel(last.order_date)}. ` +
+      'Cause: UPI payments failed on Android version 7.4.0. Lost sales: about \u20B93.35 lakh. Version 7.4.1 fixed it on 30 August.'
+    : 'No days flagged.';
+  columns('failed', daily.map(d => ({x: dayLabel(d.date), short: dayLabel(d.date), values: [d.android_upi, d.everything_else]})),
+    {names: ['UPI on Android', 'All other payments'], format: fmt.int});
+}).catch(fail('failed'));
+</script>
+</body>
+</html>
