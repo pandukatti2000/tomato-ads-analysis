@@ -5,6 +5,7 @@ import os
 from functools import lru_cache
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 import db
 
@@ -14,7 +15,7 @@ MAX_ROWS = 200
 @lru_cache
 def reader():
     """Every connection is read-only and stops after 15 seconds."""
-    url = os.getenv("DATABASE_URL") or db.engine.url
+    url = make_url(os.getenv("DATABASE_URL") or db.engine.url).set(drivername="postgresql+psycopg2")
     options = "-c default_transaction_read_only=on -c statement_timeout=15000"
     return create_engine(url, connect_args={"options": options}, pool_pre_ping=True)
 
