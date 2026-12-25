@@ -7,7 +7,8 @@ Does Boost, the pay-per-click ad product of a food delivery app, really bring re
 | | |
 |---|---|
 | Live site: dashboards and AI analyst | <https://tomato-ads-0uno.onrender.com> |
-| Executive readout, 2 pages | [readout.pdf](app/web/readout.pdf) |
+| Full report: CFO memo, readout and the 15 answers | [report.pdf](app/web/report.pdf) |
+| Executive readout only, 2 pages | [readout.pdf](app/web/readout.pdf) |
 | The 15 answers, with queries | [docs/answers.md](docs/answers.md) |
 | Data dictionary and metric definitions | [docs/data_dictionary.md](docs/data_dictionary.md) |
 | Working, root cause and incrementality | [analysis.ipynb](analysis.ipynb) |

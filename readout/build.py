@@ -1,10 +1,15 @@
-"""Makes the 2-page readout for executives: app/web/readout.pdf
+"""Makes two PDFs in app/web:
+
+    readout.pdf   the 2-page readout for executives
+    report.pdf    a 1-page memo for the CFO, the readout, and the 15 answers
 
     python readout/build.py
 
-The numbers come from the database. Microsoft Edge or Chrome turns the page into a PDF.
+The numbers come from the database, and the 15 answers from docs/answers.md. Microsoft Edge or Chrome turns the page into a PDF.
 """
+import html
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -22,10 +27,22 @@ sys.path.insert(0, str(ROOT))
 import incrementality as inc  # noqa: E402
 from db import sql  # noqa: E402
 
-OUTPUT = ROOT / "app" / "web" / "readout.pdf"
+OUTPUT = ROOT / "app" / "web"
 BLUE, ORANGE, INK, GREY, LINE = "#257de0", "#f47230", "#191919", "#666666", "#e7e7e7"
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
+STYLE = """
+@page { size: A4; margin: 14mm 16mm; }
+body { font: 10.5pt/1.42 "Segoe UI", sans-serif; color: #191919; margin: 0; }
+h1 { font-size: 20pt; line-height: 1.2; margin: 0 0 4pt; } h2 { font-size: 13pt; margin: 13pt 0 3pt; }
+p { margin: 3pt 0 6pt; } .sub, .note { color: #666666; } .note { font-size: 9pt; }
+.tiles { display: flex; gap: 8pt; margin: 9pt 0; } .tiles div { flex: 1; border: 1px solid #d8d8d8; border-radius: 6pt; padding: 7pt 9pt; }
+.tiles b { display: block; font-size: 18pt; line-height: 1.25; font-weight: 600; } .tiles span { font-size: 9pt; color: #666666; }
+svg { width: 100%; height: auto; display: block; } .page { break-before: page; }
+ol { margin: 4pt 0; padding-left: 16pt; } li { margin-bottom: 5pt; } ul { margin: 3pt 0; padding-left: 14pt; }
+table { border-collapse: collapse; width: 100%; margin: 5pt 0 8pt; } th, td { text-align: left; vertical-align: top; padding: 4pt 10pt 4pt 0; border-bottom: 1px solid #dddddd; }
+tr { break-inside: avoid; } thead { display: table-header-group; } .answers { font-size: 9pt; line-height: 1.32; } .answers th:nth-child(2) { width: 33%; } .answers th:nth-child(4) { width: 37%; } .money b { white-space: nowrap; } .answers td:nth-child(3) { font-weight: 600; }
+"""
 plt.rcParams.update({"font.family": "Segoe UI", "font.size": 9, "svg.fonttype": "none", "axes.edgecolor": "#c2c2c2",
                      "text.color": INK, "axes.labelcolor": GREY, "xtick.color": GREY, "ytick.color": GREY})
 
@@ -83,9 +100,7 @@ def failed_chart(daily):
     return chart(7, 1.55, draw)
 
 
-def page():
-    panel = inc.Panel()
-    r = inc.results(panel)
+def readout(panel, r):
     weekly, segments = inc.by_week(panel), inc.segments(panel).set_index("segment", drop=False)
     roas, naive, share, cost = (r.loc[m] for m in ("incremental_roas", "naive_roas_same_period",
                                                     "incremental_share_of_credited_orders", "ad_cost_per_extra_order"))
@@ -103,16 +118,7 @@ def page():
     times, percent, rupees = "{:.2f}x".format, "{:.0f}%".format, "₹{:,.0f}".format
     small, medium, lower, higher = (segments.loc[s] for s in ("Small", "Medium", "Lower bid", "Higher bid"))
     seg = lambda s: f"{times(s['incremental_roas'])} (range {rng(s, times)})"
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><title>Tomato Boost: what is true and what to change</title><style>
-    @page {{ size: A4; margin: 14mm 16mm; }}
-    body {{ font: 10.5pt/1.42 "Segoe UI", sans-serif; color: {INK}; margin: 0; }}
-    h1 {{ font-size: 20pt; line-height: 1.2; margin: 0 0 4pt; }} h2 {{ font-size: 13pt; margin: 13pt 0 3pt; }}
-    p {{ margin: 3pt 0 6pt; }} .sub, .note {{ color: {GREY}; }} .note {{ font-size: 9pt; }}
-    .tiles {{ display: flex; gap: 8pt; margin: 9pt 0; }} .tiles div {{ flex: 1; border: 1px solid #d8d8d8; border-radius: 6pt; padding: 7pt 9pt; }}
-    .tiles b {{ display: block; font-size: 18pt; line-height: 1.25; font-weight: 600; }} .tiles span {{ font-size: 9pt; color: {GREY}; }}
-    svg {{ width: 100%; height: auto; display: block; }} .second {{ break-before: page; }}
-    ol {{ margin: 4pt 0; padding-left: 16pt; }} li {{ margin-bottom: 5pt; }} ul {{ margin: 3pt 0; padding-left: 14pt; }}
-    </style>
+    return f"""
     <h1>Boost works, but it returns {times(roas['value'])}, not 3x</h1>
     <p class="sub">Tomato Ads, 6 April to 4 October 2026. For the leadership team.</p>
     <p>Restaurants get real extra orders from Boost. But most orders that sales credits to Boost would have happened anyway.
@@ -138,7 +144,7 @@ def page():
     <p>Restaurants chose to buy Boost, so this is an estimate and not a controlled experiment. It covers the first eight weeks in four cities.
     It does not count customers who keep coming back later. It measures sales, not profit, so the real return to a restaurant is lower.</p>
 
-    <h1 class="second">What to change</h1>
+    <h1 class="page">What to change</h1>
     <h2>Pricing</h2>
     <p>A click costs a restaurant ₹{price:.2f} on average and brings about ₹{worth:.2f} in extra sales. At today's results, a restaurant gets its money back in sales only if a click costs about ₹{worth:.0f}.</p>
     <ol>
@@ -159,18 +165,80 @@ def page():
     <p><b>Failed payments per day in Kolkata</b></p>
     {failed_chart(daily)}
     <p><b>Change:</b> release new versions to a small share of users first, and watch payment failures by city and app version. The alert in our dashboard would have flagged this at the end of day one.</p>
-    </html>"""
+    """
+
+
+def memo(r):
+    roas, naive, cost = (r.loc[m] for m in ("incremental_roas", "naive_roas_same_period", "ad_cost_per_extra_order"))
+    spend = sql("select week_no, sum(cost_inr)::float as spend, count(*) as clicks from mart.fct_clicks group by 1 order by 1").set_index("week_no")
+    total, recent = spend["spend"].sum(), spend.loc[23:26]
+    price = recent["spend"].sum() / recent["clicks"].sum()
+    fair = roas["value"] * price
+    test_cost = 0.1 * recent["spend"].mean() * (1 - fair / price)
+    over = sql("""select sum(spend - daily_budget_inr)::float as amount
+                  from (select campaign_id, click_date, sum(cost_inr) as spend from mart.fct_clicks group by 1, 2) d
+                  join mart.dim_campaign using (campaign_id) where spend > daily_budget_inr""")["amount"][0]
+    lakh = lambda v: f"₹{v / 1e5:,.1f} lakh"
+    return f"""
+    <h1>Memo to the CFO: Boost revenue is at risk</h1>
+    <p class="sub">From: Tomato Ads analytics. Data: 6 April to 4 October 2026.</p>
+    <p><b>Restaurants paid us {lakh(total)} for Boost, but they probably get back less than they spend.</b> Sales tells them they earn ₹3 for every ₹1.
+    Our estimate is ₹{roas['value']:.2f} (95% range ₹{roas['ci_low']:.2f} to ₹{roas['ci_high']:.2f}). If restaurants find this out for themselves, we could lose renewals and trust.
+    I recommend three low-cost steps now.</p>
+    <h2>The money</h2>
+    <table class="money">
+      <tr><td>Boost revenue so far</td><td><b>{lakh(total)}</b></td><td>About {lakh(recent['spend'].mean())} a week over the last four weeks</td></tr>
+      <tr><td>What a restaurant pays for one extra order</td><td><b>₹{cost['value']:,.0f}</b></td><td>The order itself is worth about ₹{roas['value'] * cost['value']:,.0f}</td></tr>
+      <tr><td>Charged above daily budgets</td><td><b>₹{over:,.0f}</b></td><td>{100 * over / total:.1f}% of Boost revenue. Restaurants could ask for this back</td></tr>
+      <tr><td>Sales lost in Kolkata, 24 to 29 August</td><td><b>₹3.35 lakh</b></td><td>An app release broke UPI payments. This is restaurant sales, not our revenue</td></tr>
+    </table>
+    <h2>Decisions I am asking for</h2>
+    <table>
+      <thead><tr><th>Decision</th><th>What it costs</th><th>What we get</th></tr></thead>
+      <tr><td><b>1. Stop using 3x in sales material.</b> Show the 3x and the ₹{roas['value']:.2f} side by side.</td><td>Some sales may be harder to close</td><td>Less risk of complaints and refunds</td></tr>
+      <tr><td><b>2. Test a price of about ₹{fair:.0f} per click</b> on 10% of clicks. Today's average is ₹{price:.2f}.</td><td>At most about ₹{round(test_cost, -3):,.0f} a week, if the number of clicks stays the same</td><td>Shows whether cheaper clicks bring more advertisers and more spending</td></tr>
+      <tr><td><b>3. Fix the daily budget cap</b> and refund the overcharge.</td><td>₹{over:,.0f} once</td><td>Removes a billing risk</td></tr>
+    </table>
+    <p>I would not cut the price for everyone yet. We do not know how demand changes with price, and the test answers that.</p>
+    <h2>How sure we are</h2>
+    <p>Boost launched in four cities eight weeks before the other five. We compared advertisers in the early cities with restaurants in the late cities that bought Boost later.
+    Before launch, both groups were moving together. The whole range is below ₹1, so the main message does not depend on the exact number.</p>
+    <p>The estimate covers four cities and eight weeks. It does not count customers who keep coming back later, which would make Boost look better.
+    It counts sales and not profit, which makes Boost look better than it is. The data has no commission or cost figures, so I cannot say what Boost adds to our own profit.</p>
+    """
+
+
+def answers():
+    """The 15 answers from docs/answers.md. tests/test_docs.py checks that file against the database."""
+    text = (ROOT / "docs" / "answers.md").read_text(encoding="utf-8")
+    how = dict(re.findall(r"^## Q(\d+)\..*\n\n(?!```)(.+)$", text, re.M))
+    rows = "".join(
+        f"<tr><td>{number}</td><td>{html.escape(question)}</td><td>{html.escape(answer)}</td><td>{html.escape(how.get(number, ''))}</td></tr>"
+        for number, question, answer in re.findall(r"^\| (\d+) \| (.+?) \| (.+?) \|$", text, re.M))
+    return f"""
+    <h1 class="page">Answers to the 15 business questions</h1>
+    <p class="sub">The query for each answer is in docs/answers.md in the repository. A test runs every query and compares it with these numbers.</p>
+    <table class="answers"><thead><tr><th>#</th><th>Question</th><th>Answer</th><th>How it is counted</th></tr></thead>{rows}</table>
+    """
+
+
+def save(name, title, body):
+    browser = next((b for b in BROWSERS if Path(b).exists()), None) or shutil.which("chromium") or shutil.which("google-chrome")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        source = Path(folder) / "page.html"
+        source.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{title}</title><style>{STYLE}</style>{body}</html>', encoding="utf-8")
+        subprocess.run([browser, "--headless", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={folder}/profile",
+                        f"--print-to-pdf={OUTPUT / name}", source.as_uri()], check=True, capture_output=True, timeout=60)
+    print("saved", name)
 
 
 def build():
-    browser = next((b for b in BROWSERS if Path(b).exists()), None) or shutil.which("chromium") or shutil.which("google-chrome")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        source = Path(folder) / "readout.html"
-        source.write_text(page(), encoding="utf-8")
-        subprocess.run([browser, "--headless", "--disable-gpu", "--no-pdf-header-footer", f"--user-data-dir={folder}/profile",
-                        f"--print-to-pdf={OUTPUT}", source.as_uri()], check=True, capture_output=True, timeout=60)
+    panel = inc.Panel()
+    r = inc.results(panel)
+    main = readout(panel, r)
+    save("readout.pdf", "Tomato Boost: what is true and what to change", main)
+    save("report.pdf", "Tomato Boost report", memo(r) + main.replace("<h1>", '<h1 class="page">', 1) + answers())
 
 
 if __name__ == "__main__":
     build()
-    print("saved", OUTPUT)

@@ -47,6 +47,6 @@ def test_unknown_names_are_not_found(url):
     assert client.get(url).status_code == 404
 
 
-@pytest.mark.parametrize("url", ["/", "/restaurant", "/ask", "/static/charts.js", "/static/style.css", "/static/readout.pdf"])
+@pytest.mark.parametrize("url", ["/", "/restaurant", "/ask", "/static/charts.js", "/static/style.css", "/static/readout.pdf", "/static/report.pdf"])
 def test_pages_load(url):
     assert client.get(url).status_code == 200

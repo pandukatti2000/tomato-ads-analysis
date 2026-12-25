@@ -153,6 +153,8 @@ from mart.fct_orders;
 
 ## Q12. Biggest spender
 
+Ad spend is the same as in Q5. Second place spent ₹39,767.56.
+
 ```sql
 select r.restaurant_name, sum(k.cost_inr) as ad_spend
 from mart.fct_clicks k join mart.dim_restaurant r on r.restaurant_id = k.restaurant_id
