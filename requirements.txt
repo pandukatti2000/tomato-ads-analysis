@@ -1,16 +1,8 @@
-pandas
-numpy
-sqlalchemy
-psycopg2-binary
-python-dotenv
-ipykernel
-matplotlib
-statsmodels
-fastapi
-uvicorn
-langgraph
-langchain-openai
-pyyaml
-sqlglot
-pytest
-httpx
+# Everything: the website, the analysis and the tests.
+-r requirements-web.txt
+pandas==3.1.2
+numpy==2.5.5
+matplotlib==3.11.2
+ipykernel==7.4.0
+pytest==9.2.0
+httpx==0.29.0
