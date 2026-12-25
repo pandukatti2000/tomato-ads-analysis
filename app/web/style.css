@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 8px 32px; align-items: center; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
-nav { display: flex; gap: 20px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 nav a { color: var(--ink-2); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 nav a:hover, nav a[aria-current] { color: var(--ink); }
 nav a[aria-current] { border-color: var(--s1); }

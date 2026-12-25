@@ -125,6 +125,29 @@ def results(panel=None):
     return pd.DataFrame(rows, columns=["metric", "value", "ci_low", "ci_high", "unit", "note"]).set_index("metric")
 
 
+def segments(panel):
+    """Incremental ROAS for groups of advertisers. The ranges are wide, so treat these as ideas to test."""
+    p, orders = panel, panel.change(panel.orders)
+    spend = p.spend[POST].sum(axis=1).to_numpy()
+    before = p.orders[PRE].mean(axis=1)
+    bid = sql("select restaurant_id, cpc_bid_inr::float as bid from mart.dim_campaign").set_index("restaurant_id")["bid"]
+    bid = bid.reindex(p.orders.index)
+    buyers = bid.notna()
+    size = pd.qcut(before[buyers], 3, labels=["Small", "Medium", "Large"]).reindex(before.index)
+    price = pd.Series(np.where(bid <= bid.median(), "Lower bid", "Higher bid"), index=bid.index).where(buyers)
+    rows = []
+    for column in (size, price):
+        for name in [v for v in ("Small", "Medium", "Large", "Lower bid", "Higher bid") if (column == v).any()]:
+            inside = (column == name).to_numpy()
+            early, late = ([i for i in p.groups[g] if inside[i]] for g in ("early advertisers", "late advertisers"))
+            aov = p.gmv.to_numpy()[early].sum() / p.orders.to_numpy()[early].sum()
+            roas = lambda t, c: difference(orders)(t, c) * len(POST) * aov / spend[t].mean()
+            low, high = interval(roas, early, late)
+            typical = before[inside] if column is size else bid[inside]
+            rows.append((name, roas(early, late), low, high, typical.min(), typical.max(), len(early), len(late)))
+    return pd.DataFrame(rows, columns=["segment", "incremental_roas", "ci_low", "ci_high", "from", "to", "early", "late"])
+
+
 def by_week(panel):
     """Gap between early and late advertisers each week, minus the average gap before launch."""
     early, late = panel.groups["early advertisers"], panel.groups["late advertisers"]
@@ -166,5 +189,6 @@ if __name__ == "__main__":
     panel = Panel()
     pd.set_option("display.width", 200)
     print(results(panel)[["value", "ci_low", "ci_high", "unit"]].round(2).to_string())
+    print("\n", segments(panel).round(2).to_string(index=False))
     table, chance = city_test(panel)
     print("\n", table.round(2).to_string(), f"\nChance of this by luck: {chance:.3f}")
