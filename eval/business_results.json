@@ -1,0 +1,137 @@
+[
+ {
+  "question": "What was total GMV over the six months?",
+  "expected": 440228493.0,
+  "correct": true,
+  "status": "answered",
+  "value": 440228493.0,
+  "answer": "Total GMV over the six months was 440,228,493 INR. GMV (Gross Merchandise Value) is the sum of the value of all delivered items.",
+  "sql": "SELECT ROUND(SUM(o.items_value_inr), 2) AS total_gmv\nFROM mart.fct_orders o\nWHERE o.is_delivered"
+ },
+ {
+  "question": "How many restaurants ran Boost at least once?",
+  "expected": 411.0,
+  "correct": true,
+  "status": "answered",
+  "value": 411,
+  "answer": "411 restaurants ran Boost at least once. This metric counts the number of unique restaurants that have ever used Boost.",
+  "sql": "SELECT count(*) AS boost_restaurants FROM mart.dim_restaurant WHERE ran_boost"
+ },
+ {
+  "question": "What is the overall CTR of Boost?",
+  "expected": 2.2937,
+  "correct": true,
+  "status": "answered",
+  "value": 2.29,
+  "answer": "The overall CTR (Click-Through Rate) of Boost is 2.29%. CTR is defined as the percentage of clicks out of total impressions.",
+  "sql": "select round(100.0 * (select count(*) from mart.fct_clicks) / (select sum(impressions) from mart.fct_impressions), 2) as ctr"
+ },
+ {
+  "question": "What share of Boost clicks led to an order?",
+  "expected": 5.2484,
+  "correct": true,
+  "status": "answered",
+  "value": 5.25,
+  "answer": "5.25% of Boost clicks led to an order. This metric is defined as the percentage of clicks that resulted in an order.",
+  "sql": "select round(100.0 * count(*) filter (where k.led_to_order) / count(*), 2) as conversion_rate\nfrom mart.fct_clicks k"
+ },
+ {
+  "question": "What was total ad spend?",
+  "expected": 7774394.02,
+  "correct": true,
+  "status": "answered",
+  "value": 7774394.02,
+  "answer": "Total ad spend was 7,774,394.02 INR. This is the sum of all advertising costs in INR.",
+  "sql": "select round(sum(k.cost_inr), 2) as ad_spend from mart.fct_clicks k"
+ },
+ {
+  "question": "What is the ROAS of Boost the way sales measures it?",
+  "expected": 3.1243,
+  "correct": true,
+  "status": "answered",
+  "value": 3.12,
+  "answer": "The ROAS (Return on Ad Spend) as measured by sales is 3.12x. This metric is defined as the total delivered order value after a boost click divided by the total ad cost.",
+  "sql": "SELECT \n  round((SELECT sum(o.items_value_inr) FROM mart.fct_orders o WHERE o.is_delivered AND o.after_boost_click) / NULLIF((SELECT sum(k.cost_inr) FROM mart.fct_clicks k), 0), 2) AS roas"
+ },
+ {
+  "question": "Which city has the highest CTR?",
+  "expected": "Ahmedabad",
+  "correct": true,
+  "status": "answered",
+  "value": "Ahmedabad",
+  "answer": "Ahmedabad has the highest CTR at 3.33%. CTR (Click-Through Rate) is defined as the percentage of clicks out of total ad impressions in the city.",
+  "sql": "WITH city_clicks AS (\n  SELECT r.city, COUNT(*) AS clicks\n  FROM mart.fct_clicks k\n  JOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\n  GROUP BY r.city\n),\ncity_impressions AS (\n  SELECT r.city, SUM(i.impressions) AS impressions\n  FROM mart.fct_impressions i\n  JOIN mart.dim_restaurant r ON i.restaurant_id = r.restaurant_id\n  GROUP BY r.city\n)\nSELECT c.city, ROUND(100.0 * c.clicks / i.impressions, 2) AS ctr\nFROM city_clicks c\nJOIN city_impressions i ON c.city = i.city\nORDER BY ctr DESC\nLIMIT 1"
+ },
+ {
+  "question": "Which cuisine converts clicks to orders best?",
+  "expected": "Pizza",
+  "correct": true,
+  "status": "answered",
+  "value": "Pizza",
+  "answer": "Pizza has the highest conversion rate at 5.97%. Conversion rate is defined as the percentage of clicks that led to an order.",
+  "sql": "SELECT r.cuisine, ROUND(100.0 * COUNT(*) FILTER (WHERE k.led_to_order) / COUNT(*), 2) AS conversion_rate\nFROM mart.fct_clicks k\nJOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\nGROUP BY r.cuisine\nORDER BY conversion_rate DESC\nLIMIT 1"
+ },
+ {
+  "question": "After launch, is the average order value different at restaurants that ran Boost?",
+  "expected": 573.5547,
+  "correct": true,
+  "status": "answered",
+  "value": 573.55,
+  "answer": "The average order value (AOV) at restaurants that ran Boost after launch is 573.55 INR. AOV is defined as the average value of delivered orders in INR.",
+  "sql": "SELECT\n  CASE WHEN r.ran_boost THEN 'Ran Boost' ELSE 'Did Not Run Boost' END AS group_name,\n  ROUND(AVG(o.items_value_inr) FILTER (WHERE o.is_delivered), 2) AS aov\nFROM mart.fct_orders o\nJOIN mart.dim_restaurant r ON o.restaurant_id = r.restaurant_id\nJOIN mart.dim_city c ON o.city = c.city\nWHERE o.order_date >= c.boost_launch_date\nGROUP BY r.ran_boost\nORDER BY group_name DESC"
+ },
+ {
+  "question": "Which week had the lowest GMV in Kolkata, and by how much did it fall?",
+  "expected": 21.0,
+  "correct": true,
+  "status": "answered",
+  "value": 21,
+  "answer": "Week 21 had the lowest GMV in Kolkata, with a GMV of INR 1,498,844. This was a fall of 20.91% from the previous week. GMV (Gross Merchandise Value) is defined as the total value of items ordered in INR.",
+  "sql": "with weekly_gmv as (\n  select o.week_no, sum(o.items_value_inr) as gmv\n  from mart.fct_orders o\n  where o.city = 'Kolkata' and o.is_delivered\n  group by o.week_no\n), min_week as (\n  select week_no, gmv\n  from weekly_gmv\n  order by gmv asc\n  limit 1\n), prev_week as (\n  select w1.week_no, w1.gmv as min_gmv, w2.gmv as prev_gmv\n  from min_week w1\n  left join weekly_gmv w2 on w2.week_no = w1.week_no - 1\n)\nselect \n  week_no as lowest_gmv_week,\n  min_gmv as lowest_gmv,\n  prev_gmv as previous_week_gmv,\n  (min_gmv - prev_gmv) as change,\n  round(100.0 * (min_gmv - prev_gmv) / nullif(prev_gmv,0), 2) as pct_change\nfrom prev_week"
+ },
+ {
+  "question": "What share of orders were cancelled, and what share failed at payment?",
+  "expected": 3.9486,
+  "correct": true,
+  "status": "answered",
+  "value": 3.95,
+  "answer": "3.95% of orders were cancelled. This metric is defined as the percentage of all orders with status 'cancelled'.",
+  "sql": "SELECT \n  round(100.0 * count(*) FILTER (WHERE status = 'cancelled') / count(*), 2) AS cancelled_share,\n  round(100.0 * count(*) FILTER (WHERE status = 'payment_failed') / count(*), 2) AS payment_failed_share\nFROM mart.fct_orders"
+ },
+ {
+  "question": "Which restaurant spent the most on Boost, and how much?",
+  "expected": "Che Street Food Kitchen 93",
+  "correct": true,
+  "status": "answered",
+  "value": "Che Street Food Kitchen 93",
+  "answer": "Che Street Food Kitchen 93 spent the most on Boost, with a total ad spend of 40,783.67 INR. Ad spend is defined as the sum of cost_inr for each restaurant.",
+  "sql": "SELECT r.restaurant_name, SUM(k.cost_inr) AS ad_spend\nFROM mart.fct_clicks k\nJOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\nGROUP BY r.restaurant_name\nORDER BY ad_spend DESC\nLIMIT 1"
+ },
+ {
+  "question": "What share of all ad spend comes from the top 10% of advertisers?",
+  "expected": 18.8343,
+  "correct": true,
+  "status": "answered",
+  "value": 18.83,
+  "answer": "18.83% of all ad spend comes from the top 10% of advertisers. This metric is defined as the share of total ad spend contributed by the top 10% of advertisers ranked by spend.",
+  "sql": "WITH boost_restaurants AS (\n    SELECT r.restaurant_id\n    FROM mart.dim_restaurant r\n    WHERE r.ran_boost\n),\nrestaurant_spend AS (\n    SELECT k.restaurant_id, SUM(k.cost_inr) AS ad_spend\n    FROM mart.fct_clicks k\n    WHERE k.restaurant_id IN (SELECT restaurant_id FROM boost_restaurants)\n    GROUP BY k.restaurant_id\n),\ntop_10pct AS (\n    SELECT restaurant_id, ad_spend\n    FROM restaurant_spend\n    ORDER BY ad_spend DESC\n    LIMIT (SELECT FLOOR(0.1 * COUNT(*)) FROM restaurant_spend)\n),\ntotal_spend AS (\n    SELECT SUM(ad_spend) AS total_ad_spend FROM restaurant_spend\n),\ntop_spend AS (\n    SELECT SUM(ad_spend) AS top_ad_spend FROM top_10pct\n)\nSELECT ROUND(100.0 * top_spend.top_ad_spend / total_spend.total_ad_spend, 2) AS top_10pct_share_of_ad_spend\nFROM top_spend, total_spend"
+ },
+ {
+  "question": "How did all-India GMV change in week 21 compared with week 20?",
+  "expected": 0.6652,
+  "correct": true,
+  "status": "answered",
+  "value": 0.67,
+  "answer": "All-India GMV increased by 0.67% in week 21 compared with week 20. This metric is defined as the percentage change in Gross Merchandise Value (GMV) from week 20 to week 21, considering only delivered orders.",
+  "sql": "SELECT \n  gmv_week20, \n  gmv_week21, \n  (gmv_week21 - gmv_week20) AS change_in_gmv, \n  ROUND(100.0 * (gmv_week21 - gmv_week20) / NULLIF(gmv_week20,0), 2) AS pct_change_in_gmv\nFROM (\n  SELECT \n    SUM(CASE WHEN week_no = 20 AND is_delivered THEN items_value_inr ELSE 0 END) AS gmv_week20,\n    SUM(CASE WHEN week_no = 21 AND is_delivered THEN items_value_inr ELSE 0 END) AS gmv_week21\n  FROM mart.fct_orders\n) t"
+ },
+ {
+  "question": "How many distinct customers clicked an ad and then ordered from that restaurant?",
+  "expected": 43177.0,
+  "correct": true,
+  "status": "answered",
+  "value": 43177,
+  "answer": "43,177 distinct customers clicked an ad and then ordered from that restaurant. This metric counts unique customers who clicked an ad and subsequently placed an order from the same restaurant.",
+  "sql": "SELECT count(distinct k.customer_id) AS customers_clicked_then_ordered\nFROM mart.fct_clicks k\nWHERE k.ordered_any_time_later"
+ }
+]

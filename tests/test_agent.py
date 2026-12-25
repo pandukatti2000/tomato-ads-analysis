@@ -4,11 +4,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import agent, main
-from app.agent import Plan
+from app.agent import Plan, Reply
 from app.database import reader, run_query
 
 
 class FakeModel:
+    reply = Reply(answer="a sentence", row=0, column="n")
+
     def __init__(self, *plans):
         self.plans = list(plans)
         self.messages = []
@@ -18,11 +20,11 @@ class FakeModel:
         return self.plans.pop(0)
 
     def write(self, messages):
-        return "a sentence"
+        return self.reply
 
 
-def query(sql, value_column="n"):
-    return Plan(action="query", message="", sql=sql, value_column=value_column)
+def query(sql):
+    return Plan(action="query", message="", sql=sql)
 
 
 @pytest.fixture
@@ -45,13 +47,25 @@ def test_number(ask):
 
 
 def test_label(ask):
-    result, _ = ask("Which city is first?", query("select city from mart.dim_city order by city", "city"))
+    result, _ = ask("Which city is first?", query("select city from mart.dim_city order by city"))
+    assert result["value"] == "Ahmedabad"
+
+
+def test_value_is_the_cell_the_model_points_to(ask, monkeypatch):
+    monkeypatch.setattr(FakeModel, "reply", Reply(answer="x", row=1, column="city"))
+    result, _ = ask("?", query("select 1 as n, city from mart.dim_city order by city"))
+    assert result["value"] == "Bengaluru"
+
+
+def test_bad_pointer_falls_back_to_the_first_cell(ask, monkeypatch):
+    monkeypatch.setattr(FakeModel, "reply", Reply(answer="x", row=99, column="nope"))
+    result, _ = ask("?", query("select city, 1 as n from mart.dim_city order by city"))
     assert result["value"] == "Ahmedabad"
 
 
 def test_clarify(ask):
     result, _ = ask("Which restaurant is best?",
-                    Plan(action="clarify", message="Best by what?", sql="", value_column=""))
+                    Plan(action="clarify", message="Best by what?", sql=""))
     assert result == {"answer": "Best by what?", "value": None, "sql": ""}
 
 

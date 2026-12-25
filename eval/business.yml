@@ -1,0 +1,17 @@
+# The 15 business questions from the brief. Expected values are the checked answers in analysis.ipynb.
+# These were not used to tune the analyst before its first run on them.
+- {question: "What was total GMV over the six months?", expected_value: 440228493}
+- {question: "How many restaurants ran Boost at least once?", expected_value: 411}
+- {question: "What is the overall CTR of Boost?", expected_value: 2.2937}
+- {question: "What share of Boost clicks led to an order?", expected_value: 5.2484}
+- {question: "What was total ad spend?", expected_value: 7774394.02}
+- {question: "What is the ROAS of Boost the way sales measures it?", expected_value: 3.1243}
+- {question: "Which city has the highest CTR?", expected_value: Ahmedabad}
+- {question: "Which cuisine converts clicks to orders best?", expected_value: Pizza}
+- {question: "After launch, is the average order value different at restaurants that ran Boost?", expected_value: 573.5547}
+- {question: "Which week had the lowest GMV in Kolkata, and by how much did it fall?", expected_value: 21}
+- {question: "What share of orders were cancelled, and what share failed at payment?", expected_value: 3.9486}
+- {question: "Which restaurant spent the most on Boost, and how much?", expected_value: "Che Street Food Kitchen 93"}
+- {question: "What share of all ad spend comes from the top 10% of advertisers?", expected_value: 18.8343}
+- {question: "How did all-India GMV change in week 21 compared with week 20?", expected_value: 0.6652}
+- {question: "How many distinct customers clicked an ad and then ordered from that restaurant?", expected_value: 43177}

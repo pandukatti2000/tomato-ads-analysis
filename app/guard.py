@@ -24,6 +24,34 @@ def asks_to_write(question):
     return bool(WRITE_SQL.search(question))
 
 
+def check_fan_out(tree):
+    """Blocks joining a fact table to data from another fact table, which repeats rows and inflates sums."""
+    ctes = {cte.alias_or_name.lower(): cte.this for cte in tree.find_all(exp.CTE)}
+
+    def facts_in(node, seen=()):
+        found = set()
+        for table in node.find_all(exp.Table):
+            name = table.name.lower()
+            if table.db and name.startswith("fct_"):
+                found.add(name)
+            elif name in ctes and name not in seen:
+                found |= facts_in(ctes[name], (*seen, name))
+        return found
+
+    for select in tree.find_all(exp.Select):
+        source = select.args.get("from_") or select.args.get("from")
+        if source is None:
+            continue
+        sources = [source.this] + [join.this for join in select.args.get("joins") or []]
+        reads_fact_directly = any(
+            isinstance(s, exp.Table) and s.db and s.name.lower().startswith("fct_") for s in sources)
+        facts = set().union(*(facts_in(s) for s in sources))
+        if reads_fact_directly and len(facts) > 1:
+            raise QueryError(
+                f"This joins {' and '.join(sorted(facts))}, which repeats rows and inflates the totals. "
+                "Total each fact table in its own subquery first, down to one row per group, then join the totals.")
+
+
 def check(query, allowed_tables):
     """Returns the query without a trailing semicolon, or raises QueryError."""
     try:
@@ -50,4 +78,5 @@ def check(query, allowed_tables):
     for func in tree.find_all(exp.Anonymous):
         if func.name.lower() not in EXTRA_FUNCTIONS:
             raise QueryError(f"Function {func.name} is not allowed.")
+    check_fan_out(tree)
     return query.strip().rstrip(";").strip()

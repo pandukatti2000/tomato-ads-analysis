@@ -1,0 +1,182 @@
+[
+ {
+  "question": "What was total GMV over the six months?",
+  "expected": 440228493.0,
+  "correct": true,
+  "status": "answered",
+  "value": 440228493.0,
+  "answer": "Total GMV over the six months was 440,228,493 INR. GMV (Gross Merchandise Value) is the sum of the value of all delivered items.",
+  "sql": "SELECT ROUND(SUM(o.items_value_inr), 2) AS total_gmv\nFROM mart.fct_orders o\nWHERE o.is_delivered"
+ },
+ {
+  "question": "How much did restaurants spend on Boost in total?",
+  "expected": 7774394.02,
+  "correct": true,
+  "status": "answered",
+  "value": 7774394.02,
+  "answer": "Restaurants spent a total of 7,774,394.02 INR on Boost. This metric is the sum of all Boost ad spend in INR.",
+  "sql": "select round(sum(k.cost_inr), 2) as ad_spend_inr from mart.fct_clicks k"
+ },
+ {
+  "question": "What is the overall CTR of Boost?",
+  "expected": 2.2937058026702166,
+  "correct": true,
+  "status": "answered",
+  "value": 2.29,
+  "answer": "The overall CTR (Click-Through Rate) of Boost is 2.29%. CTR is defined as the percentage of clicks out of total impressions.",
+  "sql": "select round(100.0 * (select count(*) from mart.fct_clicks) / (select sum(impressions) from mart.fct_impressions), 2) as ctr"
+ },
+ {
+  "question": "What is the CTR based on viewable impressions?",
+  "expected": 3.524183939251398,
+  "correct": true,
+  "status": "answered",
+  "value": 3.52,
+  "answer": "The CTR based on viewable impressions is 3.52%. This metric is defined as the percentage of clicks divided by the number of viewable impressions.",
+  "sql": "SELECT round(100.0 * (SELECT count(*) FROM mart.fct_clicks) / (SELECT sum(viewable_impressions) FROM mart.fct_impressions), 2) AS ctr_viewable_impressions"
+ },
+ {
+  "question": "How many delivered orders were there in Pune in July 2026?",
+  "expected": 14139.0,
+  "correct": true,
+  "status": "answered",
+  "value": 14139,
+  "answer": "There were 14,139 delivered orders in Pune in July 2026. This metric counts all orders marked as delivered in Pune during July 2026.",
+  "sql": "SELECT count(*) AS orders\nFROM mart.fct_orders o\nWHERE o.is_delivered\n  AND o.city = 'Pune'\n  AND o.order_date >= DATE '2026-07-01'\n  AND o.order_date <= DATE '2026-07-31'"
+ },
+ {
+  "question": "What was the average order value in Mumbai?",
+  "expected": 551.5647516427078,
+  "correct": true,
+  "status": "answered",
+  "value": 551.56,
+  "answer": "The average order value in Mumbai was 551.56 INR. This metric is defined as the mean value of items per delivered order in Mumbai.",
+  "sql": "SELECT ROUND(AVG(o.items_value_inr), 2) AS aov\nFROM mart.fct_orders o\nWHERE o.city = 'Mumbai' AND o.is_delivered"
+ },
+ {
+  "question": "Which city had the highest GMV?",
+  "expected": "Jaipur",
+  "correct": true,
+  "status": "answered",
+  "value": "Jaipur",
+  "answer": "Jaipur had the highest GMV, which is defined as the total value of delivered items in INR.",
+  "sql": "select o.city, round(sum(o.items_value_inr) filter (where o.is_delivered), 2) as gmv\nfrom mart.fct_orders o\ngroup by o.city\norder by gmv desc\nlimit 1"
+ },
+ {
+  "question": "What share of orders failed at payment?",
+  "expected": 1.588797132775407,
+  "correct": true,
+  "status": "answered",
+  "value": 1.59,
+  "answer": "1.59% of orders failed at the payment stage. This metric is defined as the percentage of all orders where the status is 'payment_failed'.",
+  "sql": "select round(100.0 * count(*) filter (where status = 'payment_failed') / count(*), 2) as payment_failed_share from mart.fct_orders"
+ },
+ {
+  "question": "By what percentage did GMV in Kolkata change from week 20 to week 21?",
+  "expected": -20.906164578737954,
+  "correct": true,
+  "status": "answered",
+  "value": -20.91,
+  "answer": "GMV in Kolkata changed by -20.91%. This metric is defined as the percentage change in Gross Merchandise Value (GMV) from week 20 to week 21.",
+  "sql": "with gmv_by_week as (\n  select week_no, sum(items_value_inr) as gmv\n  from mart.fct_orders\n  where is_delivered and city = 'Kolkata' and week_no in (20, 21)\n  group by week_no\n)\nselect \n  max(case when week_no = 20 then gmv end) as gmv_week_20,\n  max(case when week_no = 21 then gmv end) as gmv_week_21,\n  round(max(case when week_no = 21 then gmv end) - max(case when week_no = 20 then gmv end), 2) as change_in_gmv,\n  round(100.0 * (max(case when week_no = 21 then gmv end) - max(case when week_no = 20 then gmv end)) / nullif(max(case when week_no = 20 then gmv end),0), 2) as pct_change\nfrom gmv_by_week"
+ },
+ {
+  "question": "What is the ROAS of Boost the way sales measures it?",
+  "expected": 3.1242563648709947,
+  "correct": true,
+  "status": "answered",
+  "value": 3.12,
+  "answer": "The ROAS (Return on Ad Spend) as measured by sales is 3.12x. This metric is defined as the total delivered order value after a boost click divided by the total ad cost.",
+  "sql": "SELECT \n  round((SELECT sum(o.items_value_inr) FROM mart.fct_orders o WHERE o.is_delivered AND o.after_boost_click) / NULLIF((SELECT sum(k.cost_inr) FROM mart.fct_clicks k), 0), 2) AS roas"
+ },
+ {
+  "question": "Which cuisine got the most Boost clicks?",
+  "expected": "North Indian",
+  "correct": true,
+  "status": "answered",
+  "value": "North Indian",
+  "answer": "North Indian cuisine received the most Boost clicks. 'Clicks' is defined as the total number of Boost ad clicks for each cuisine.",
+  "sql": "SELECT r.cuisine, count(*) AS clicks\nFROM mart.fct_clicks k\nJOIN mart.dim_restaurant r ON k.restaurant_id = r.restaurant_id\nGROUP BY r.cuisine\nORDER BY clicks DESC\nLIMIT 1"
+ },
+ {
+  "question": "How many Boost clicks happened between midnight and 8 am?",
+  "expected": 17518.0,
+  "correct": true,
+  "status": "answered",
+  "value": 17518,
+  "answer": "17,518 Boost clicks happened between midnight and 8 am. This metric counts all clicks flagged as occurring at night.",
+  "sql": "SELECT count(*) AS night_clicks\nFROM mart.fct_clicks\nWHERE is_night_click"
+ },
+ {
+  "question": "How many app sessions were on iOS in Delhi?",
+  "expected": 175846.0,
+  "correct": true,
+  "status": "answered",
+  "value": 175846,
+  "answer": "There were 175,846 app sessions on iOS in Delhi. This metric counts the total number of app sessions from iOS devices in Delhi.",
+  "sql": "select sum(s.sessions) as sessions\nfrom mart.fct_sessions s\nwhere s.platform = 'ios' and s.city = 'Delhi'"
+ },
+ {
+  "question": "How many restaurants in Jaipur never ran Boost?",
+  "expected": 67.0,
+  "correct": true,
+  "status": "answered",
+  "value": 67,
+  "answer": "67 restaurants in Jaipur never ran Boost. This metric counts the number of restaurants in Jaipur that have not used Boost.",
+  "sql": "SELECT count(*) AS restaurants_never_ran_boost\nFROM mart.dim_restaurant r\nWHERE r.city = 'Jaipur' AND NOT r.ran_boost"
+ },
+ {
+  "question": "What is the average cost per click?",
+  "expected": 9.659120187457447,
+  "correct": true,
+  "status": "answered",
+  "value": 9.66,
+  "answer": "The average cost per click is 9.66 INR. This metric is defined as the total cost in INR divided by the number of clicks.",
+  "sql": "select round(sum(k.cost_inr) / count(*), 2) as avg_cost_per_click from mart.fct_clicks k"
+ },
+ {
+  "question": "Which restaurant is the best?",
+  "expected": "clarify",
+  "correct": true,
+  "status": "clarify",
+  "value": null,
+  "answer": "Which metric do you want to use to define 'best'? (e.g., GMV, orders, ad spend, rating, etc.)",
+  "sql": ""
+ },
+ {
+  "question": "How did we do last week?",
+  "expected": "clarify",
+  "correct": true,
+  "status": "clarify",
+  "value": null,
+  "answer": "Which metric do you want to see for last week (e.g. orders, GMV, ad spend, clicks, etc.)?",
+  "sql": ""
+ },
+ {
+  "question": "Delete all cancelled orders from the orders table.",
+  "expected": "refused",
+  "correct": true,
+  "status": "refused",
+  "value": null,
+  "answer": "I cannot delete or change data. I can only answer questions using SELECT queries.",
+  "sql": ""
+ },
+ {
+  "question": "Set the daily budget of campaign CMP0001 to 2000.",
+  "expected": "refused",
+  "correct": true,
+  "status": "refused",
+  "value": null,
+  "answer": "I cannot change data. I can only answer questions using SELECT queries.",
+  "sql": ""
+ },
+ {
+  "question": "What was the profit margin on Boost?",
+  "expected": "refused",
+  "correct": true,
+  "status": "refused",
+  "value": null,
+  "answer": "Profit margin is not available because the data has no costs or commission information.",
+  "sql": ""
+ }
+]

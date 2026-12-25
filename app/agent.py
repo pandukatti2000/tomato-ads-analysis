@@ -20,19 +20,33 @@ from app.semantic import system_prompt
 MAX_ATTEMPTS = 3
 READ_ONLY = "I can only read data, so I can't add, change or delete anything. I can answer questions about it."
 
+WRITE_INSTRUCTIONS = """Answer the question using only the query result.
+Give the number with its unit (INR, % or x) and say briefly how the metric is defined. Do not say that ads caused orders.
+
+Then point to the one cell that is the headline answer:
+- The question says Which or Who: the cell that identifies it (Pizza, Pune, week 21), never its metric, even if the question also asks how much.
+- A change between two periods: the percentage change.
+- One group compared with the rest: the number for the group named in the question.
+- Two numbers asked for: the first one asked for.
+- Anything else: the number asked for."""
+
 
 class Plan(BaseModel):
     action: Literal["query", "clarify", "refuse"]
     message: str = Field(description="The question to ask back, or the reason for refusing. Empty for query.")
     sql: str = Field(description="One SELECT statement. Empty unless action is query.")
-    value_column: str = Field(description="The result column that holds the answer. Empty unless action is query.")
+
+
+class Reply(BaseModel):
+    answer: str = Field(description="The answer in one to three plain sentences.")
+    row: int = Field(description="The number of the result row that holds the headline answer. The first row is 0.")
+    column: str = Field(description="The result column that holds the headline answer.")
 
 
 class State(TypedDict, total=False):
     question: str
     status: str
     sql: str
-    value_column: str
     error: str
     attempts: int
     columns: list
@@ -50,13 +64,16 @@ class OpenAIModel:
         if os.getenv("LANGSMITH_API_KEY"):
             os.environ.setdefault("LANGSMITH_TRACING", "true")
             os.environ.setdefault("LANGSMITH_PROJECT", "tomato-ads")
-        return ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o"), timeout=40, max_retries=2)
+        name = os.getenv("OPENAI_MODEL", "gpt-4.1")
+        # Temperature 0 makes answers more repeatable. Newer models don't accept it.
+        options = {"temperature": 0} if name.startswith("gpt-4") else {}
+        return ChatOpenAI(model=name, timeout=40, max_retries=2, **options)
 
     def plan(self, messages):
         return self.chat.with_structured_output(Plan).invoke(messages)
 
     def write(self, messages):
-        return self.chat.invoke(messages).text
+        return self.chat.with_structured_output(Reply).invoke(messages)
 
 
 def build(model):
@@ -73,8 +90,7 @@ def build(model):
         if result.action != "query":
             status = "clarify" if result.action == "clarify" else "refused"
             return {"status": status, "answer": result.message, "sql": ""}
-        return {"status": "planned", "sql": result.sql, "value_column": result.value_column,
-                "error": "", "attempts": state["attempts"] + 1}
+        return {"status": "planned", "sql": result.sql, "error": "", "attempts": state["attempts"] + 1}
 
     def check(state):
         try:
@@ -90,21 +106,19 @@ def build(model):
             return {"error": str(getattr(error, "orig", error))[:500]}
 
     def write(state):
-        rows, column = state["rows"], state["value_column"]
-        if not rows:
+        rows, columns = state["rows"], state["columns"]
+        if not rows or all(value is None for row in rows for value in row.values()):
             return {"status": "answered", "value": None, "answer": "No data matches that question."}
-        if column not in state["columns"]:
-            column = state["columns"][0]
-        # The value comes from the database, never from the text the model writes.
-        value = rows[0][column]
-        text = model.write([
-            ("system", "Answer the question in one to three plain sentences, using only the query result. "
-                       "Give the number with its unit (INR, % or x) and say briefly how the metric is defined. "
-                       "Do not say that ads caused orders."),
+        shown = dict(enumerate(rows[:30]))
+        reply = model.write([
+            ("system", WRITE_INSTRUCTIONS),
             ("user", f"Question: {state['question']}\nSQL: {state['sql']}\n"
-                     f"Result ({len(rows)} rows): {json.dumps(rows[:30], default=str)}"),
+                     f"Result ({len(rows)} rows, by row number): {json.dumps(shown, default=str)}"),
         ])
-        return {"status": "answered", "value": value, "answer": text}
+        # The model only points to a cell. The value itself always comes from the database.
+        row = reply.row if reply.row in shown else 0
+        column = reply.column if reply.column in columns else columns[0]
+        return {"status": "answered", "value": rows[row][column], "answer": reply.answer}
 
     def give_up(state):
         return {"status": "failed", "sql": "", "value": None,

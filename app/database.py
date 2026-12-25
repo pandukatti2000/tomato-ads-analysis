@@ -38,6 +38,23 @@ def run_query(query):
 
 
 @lru_cache
+def category_values():
+    """The exact spelling of every category, so that the AI writes 'ios' and not 'iOS'."""
+    queries = {
+        "city": "select city from mart.dim_city",
+        "cuisine": "select distinct cuisine from mart.dim_restaurant",
+        "platform": "select distinct platform from mart.fct_sessions",
+        "app_version": "select distinct app_version from mart.fct_sessions",
+        "payment_method": "select distinct payment_method from mart.fct_orders",
+        "status": "select distinct status from mart.fct_orders",
+        "objective": "select distinct objective from mart.dim_campaign",
+        "festival_name": "select distinct festival_name from mart.city_calendar where festival_name is not null",
+    }
+    with reader().connect() as conn:
+        return {name: sorted(conn.execute(text(query)).scalars()) for name, query in queries.items()}
+
+
+@lru_cache
 def table_columns():
     tables = {}
     with reader().connect() as conn:

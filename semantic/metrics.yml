@@ -93,11 +93,11 @@ tables:
   mart.city_calendar: One row per city and day, with rain_mm and festivals.
 
 query_rules:
-  - Never join two fact tables row by row. Total each one first, then join the totals.
+  - "Never join two fact tables row by row, even on restaurant_id or date. Total each one first, then join the totals. For one overall ratio, divide two subqueries: select round(100.0 * (select count(*) from mart.fct_clicks) / (select sum(impressions) from mart.fct_impressions), 2) as ctr"
   - For CTR, ROAS and other ratios of a group, add up first and divide once. Never average ratios.
   - Clicks and impressions have no city or cuisine. Join mart.dim_restaurant on restaurant_id.
   - '"After launch" means on or after the boost_launch_date of the city.'
-  - Top 10% of advertisers means the top 10% of restaurants with clicks, rounded down.
+  - Top advertisers are ranked by ad spend, never by clicks. The top 10% of advertisers is the top 10% of restaurants with clicks, rounded down to a whole number.
   - When a question asks for the change between weeks, return both values, the change and the percentage change measured from the earlier week.
   - Round percentages and ratios to 2 decimals.
 

@@ -1,6 +1,8 @@
 """Measures the AI analyst on the 20 questions in questions.yml.
 
     python eval/run_eval.py             ask all 20 questions (uses the OpenAI key)
+    python eval/run_eval.py business    ask the 15 business questions instead
+    python eval/run_eval.py unseen      ask 12 more questions, written after the first fixes
     python eval/run_eval.py --expected  only show the expected answers
 """
 import json
@@ -18,7 +20,9 @@ from db import sql  # noqa: E402
 
 
 def expected(item):
-    return sql(item["expected_sql"]).iloc[0, 0] if "expected_sql" in item else item["expected_action"]
+    if "expected_sql" in item:
+        return sql(item["expected_sql"]).iloc[0, 0]
+    return item.get("expected_value", item.get("expected_action"))
 
 
 def is_correct(item, want, got):
@@ -32,7 +36,8 @@ def is_correct(item, want, got):
     # Counts must be exact. Other numbers may be rounded, and a percentage may be a fraction.
     if float(want).is_integer():
         return abs(value - want) < 0.5
-    return any(abs(v - float(want)) <= max(0.0051, abs(float(want)) * 0.001) for v in (value, value * 100))
+    margin = 0.0051 if abs(want) < 1000 else 0.51
+    return any(abs(v - float(want)) <= margin for v in (value, value * 100))
 
 
 def run(item, want):
@@ -46,7 +51,8 @@ def run(item, want):
 
 
 def main():
-    items = yaml.safe_load((HERE / "questions.yml").read_text(encoding="utf-8"))
+    name = next((n for n in ("business", "unseen") if n in sys.argv), "questions")
+    items = yaml.safe_load((HERE / f"{name}.yml").read_text(encoding="utf-8"))
     with ThreadPoolExecutor(4) as pool:
         wants = list(pool.map(expected, items))
         if "--expected" in sys.argv:
@@ -57,7 +63,7 @@ def main():
     for r in results:
         print("ok   " if r["correct"] else "WRONG", r["question"], "| expected", r["expected"], "| got", r["value"], r["status"])
     print(f"\n{sum(r['correct'] for r in results)} of {len(results)} correct")
-    (HERE / "results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    (HERE / f"{name}_results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
